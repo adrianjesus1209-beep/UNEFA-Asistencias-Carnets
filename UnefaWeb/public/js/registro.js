@@ -8,7 +8,7 @@
   "use strict";
 
   let currentStep = 1;
-  const totalSteps = 3;
+  const totalSteps = 2;
 
   window.toggleFieldPassword = function (fieldId, btn) {
     const input = document.getElementById(fieldId);

@@ -87,13 +87,6 @@
                                 </div>
                             </div>
 
-                            <div class="left-step-item pending" id="leftStepIndicator3">
-                                <span class="circle-step">3</span>
-                                <div>
-                                    <p class="step-text-title">Sede y Ubicación</p>
-                                    <p class="step-text-desc">Núcleo regional y domicilio</p>
-                                </div>
-                            </div>
                         </div>
                     </div>
 
@@ -127,10 +120,6 @@
                             <div class="step-pill pending" id="stepPill2">
                                 <span class="step-pill-number">Paso 02</span>
                                 <span class="step-pill-title">Académico</span>
-                            </div>
-                            <div class="step-pill pending" id="stepPill3">
-                                <span class="step-pill-number">Paso 03</span>
-                                <span class="step-pill-title">Sede</span>
                             </div>
                         </div>
 
@@ -330,67 +319,9 @@
                                 <div class="form-group">
                                     <label class="form-label" for="reg_turno">Turno / Régimen Preferido *</label>
                                     <select id="reg_turno" class="form-select" required>
-                                        <option value="diurno">Diurno (Lunes a Viernes 7:00 AM - 1:00 PM)</option>
-                                        <option value="nocturno">Nocturno (Lunes a Viernes 5:00 PM - 9:30 PM)</option>
-                                        <option value="sabados">Sabatino (Concentrado para Postgrado)</option>
+                                        <option value="diurno">Diurno</option>
+                                        <option value="nocturno">Nocturno</option>
                                     </select>
-                                </div>
-                            </div>
-
-                            <!-- ── PASO 03: Sede y Ubicación ──────────────────────────────── -->
-                            <div class="form-step hidden" id="stepContainer3">
-                                <div class="form-group">
-                                    <label class="form-label" for="reg_sede">Núcleo / Sede de la UNEFA a Inscribirse *</label>
-                                    <select id="reg_sede" class="form-select" required>
-                                        <option value="caracas_chuao">Sede Central Caracas (Chuao)</option>
-                                        <option value="miranda_los_teques">Núcleo Miranda — Los Teques</option>
-                                        <option value="miranda_guatire">Extensión Miranda — Guatire</option>
-                                        <option value="aragua_maracay">Núcleo Aragua — Maracay</option>
-                                        <option value="carabobo_valencia">Núcleo Carabobo — Valencia</option>
-                                        <option value="zulia_maracaibo">Núcleo Zulia — Maracaibo</option>
-                                        <option value="lara_barquisimeto">Núcleo Lara — Barquisimeto</option>
-                                        <option value="tachira_san_cristobal">Núcleo Táchira — San Cristóbal</option>
-                                        <option value="anzoategui_san_tome">Núcleo Anzoátegui — San Tomé</option>
-                                        <option value="bolivar_puerto_ordaz">Núcleo Bolívar — Puerto Ordaz</option>
-                                    </select>
-                                </div>
-
-                                <div class="form-grid-2">
-                                    <div class="form-group">
-                                        <label class="form-label" for="reg_estado">Estado de Residencia *</label>
-                                        <select id="reg_estado" class="form-select" required>
-                                            <option value="distrito_capital">Distrito Capital</option>
-                                            <option value="miranda">Miranda</option>
-                                            <option value="la_guaira">La Guaira</option>
-                                            <option value="aragua">Aragua</option>
-                                            <option value="carabobo">Carabobo</option>
-                                            <option value="zulia">Zulia</option>
-                                            <option value="lara">Lara</option>
-                                            <option value="otro">Otro Estado de Venezuela</option>
-                                        </select>
-                                    </div>
-
-                                    <div class="form-group">
-                                        <label class="form-label" for="reg_municipio">Municipio / Parroquia *</label>
-                                        <input 
-                                            type="text" 
-                                            id="reg_municipio" 
-                                            class="form-input" 
-                                            placeholder="Ej. Municipio Baruta, Parroquia Minas" 
-                                            required
-                                        />
-                                    </div>
-                                </div>
-
-                                <div class="form-group">
-                                    <label class="form-label" for="reg_direccion">Dirección de Habitación Completa *</label>
-                                    <textarea 
-                                        id="reg_direccion" 
-                                        rows="2" 
-                                        class="form-textarea" 
-                                        placeholder="Av., calle, edificio o casa, punto de referencia exacto" 
-                                        required
-                                    ></textarea>
                                 </div>
                             </div>
 
