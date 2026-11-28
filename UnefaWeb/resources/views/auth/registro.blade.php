@@ -327,38 +327,13 @@
                                     </select>
                                 </div>
 
-                                <div class="form-grid-2">
-                                    <div class="form-group">
-                                        <label class="form-label" for="reg_turno">Turno / Régimen Preferido *</label>
-                                        <select id="reg_turno" class="form-select" required>
-                                            <option value="diurno">Diurno (Lunes a Viernes 7:00 AM - 1:00 PM)</option>
-                                            <option value="nocturno">Nocturno (Lunes a Viernes 5:00 PM - 9:30 PM)</option>
-                                            <option value="sabados">Sabatino (Concentrado para Postgrado)</option>
-                                        </select>
-                                    </div>
-
-                                    <div class="form-group">
-                                        <label class="form-label" for="reg_condicion">Modalidad de Ingreso *</label>
-                                        <select id="reg_condicion" class="form-select" required>
-                                            <option value="curso_aprobado">Curso Introductorio Aprobado / Regular</option>
-                                            <option value="equivalencia">Equivalencia / Traslado Institucional</option>
-                                            <option value="convenio_fanb">Convenio Militar FANB / Personal Activo</option>
-                                        </select>
-                                    </div>
-                                </div>
-
                                 <div class="form-group">
-                                    <label class="form-label" for="reg_promedio">Promedio de Notas de Bachillerato / Pregrado (Escala 1 al 20) *</label>
-                                    <input 
-                                        type="number" 
-                                        id="reg_promedio" 
-                                        class="form-input" 
-                                        placeholder="16.50" 
-                                        step="0.01" 
-                                        min="1" 
-                                        max="20" 
-                                        required
-                                    />
+                                    <label class="form-label" for="reg_turno">Turno / Régimen Preferido *</label>
+                                    <select id="reg_turno" class="form-select" required>
+                                        <option value="diurno">Diurno (Lunes a Viernes 7:00 AM - 1:00 PM)</option>
+                                        <option value="nocturno">Nocturno (Lunes a Viernes 5:00 PM - 9:30 PM)</option>
+                                        <option value="sabados">Sabatino (Concentrado para Postgrado)</option>
+                                    </select>
                                 </div>
                             </div>
 

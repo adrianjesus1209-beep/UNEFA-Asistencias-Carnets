@@ -115,15 +115,6 @@
       }
     }
 
-    if (step === 2) {
-      const promedio = parseFloat(document.getElementById("reg_promedio")?.value || "0");
-      if (isNaN(promedio) || promedio < 1 || promedio > 20) {
-        showStepError("El promedio de notas debe estar en la escala de 1 a 20 puntos.");
-        document.getElementById("reg_promedio")?.focus();
-        return false;
-      }
-    }
-
     return true;
   }
 
