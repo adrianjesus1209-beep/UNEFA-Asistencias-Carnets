@@ -36,5 +36,5 @@ Route::get('/dashboard/{rol?}/{seccion?}', function (?string $rol = null, ?strin
     $seccion = request('seccion', $seccion ?? 'inicio');
 
     return view('dashboard.index', compact('rol', 'seccion'));
-})->whereIn('rol', ['estudiante', 'profesor', 'coordinador', 'director'])
+})->whereIn('rol', ['estudiante', 'profesor', 'coordinador'])
   ->name('dashboard');

@@ -4,7 +4,7 @@ Frontend del Sistema Integral de Asistencias y Carnetizacion Digital, migrado
 desde la aplicacion movil `UnefaApp` (Expo/React Native) hacia vistas Blade
 adaptadas a escritorio. Las 4 vistas reales de la app tienen equivalencia
 directa aqui: landing, login, registro y dashboard multi-rol (una vista por
-rol: estudiante, profesor, coordinador y director).
+rol: estudiante, profesor y coordinador).
 
 ## Estructura
 
@@ -14,7 +14,7 @@ rol: estudiante, profesor, coordinador y director).
 - `resources/views/landing/`: landing con 5 secciones (inicio, doctrina,
   carreras, admisiones, servicios).
 - `resources/views/auth/`: acceso de usuarios y preinscripcion CINU (wizard 3 pasos).
-- `resources/views/dashboard/`: student, teacher, coordinator y director.
+- `resources/views/dashboard/`: student, teacher y coordinator.
 - `routes/web.php`: rutas estilo Laravel para el router propio del backend.
 - `resources/css/app.css`: directivas Tailwind y ajustes base.
 - `public/css/app.css`: CSS compilado (comprometido al repo, sin CDN).
@@ -51,8 +51,8 @@ Luego, desde la raiz de `UnefaWeb`:
 - Linux/macOS: `./iniciar-vista-previa.sh`
 
 Abre http://127.0.0.1:8099 y se redirige a `/landing`. Estan disponibles
-las 7 vistas del mapa de rutas (`/landing`, `/login`, `/registro` y
-`/dashboard/estudiante|profesor|coordinador|director`), los archivos de
+las 6 vistas del mapa de rutas (`/landing`, `/login`, `/registro` y
+`/dashboard/estudiante|profesor|coordinador`), los archivos de
 `public/` se sirven con sus tipos MIME correctos y al guardar cualquier
 `.blade.php` la pagina se recarga sola. Detener con `Ctrl+C`.
 
@@ -67,7 +67,6 @@ las 7 vistas del mapa de rutas (`/landing`, `/login`, `/registro` y
 | `/dashboard/estudiante` | `dashboard/student` | `src/app/dashboard.tsx` (rol estudiante) |
 | `/dashboard/profesor` | `dashboard/teacher` | `src/app/dashboard.tsx` (rol profesor) |
 | `/dashboard/coordinador` | `dashboard/coordinator` | `src/app/dashboard.tsx` (rol coordinador) |
-| `/dashboard/director` | `dashboard/director` | `src/app/dashboard.tsx` (rol director) |
 
 Las vistas antiguas de `app/views/` se eliminaron: no tenian equivalente en
 `UnefaApp` y el contenido vigente es el migrado.

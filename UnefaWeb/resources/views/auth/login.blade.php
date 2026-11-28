@@ -133,7 +133,7 @@
                             onsubmit="event.preventDefault(); handleLogin();" 
                             novalidate 
                             data-destino-estudiante="{{ route('dashboard', ['rol' => 'estudiante']) }}" 
-                            data-destino-personal="{{ route('dashboard', ['rol' => 'director']) }}"
+                            data-destino-personal="{{ route('dashboard', ['rol' => 'profesor']) }}"
                         >
                             
                             <!-- Input Cédula de Identidad -->
@@ -225,9 +225,6 @@
                                 </a>
                                 <a href="{{ route('dashboard', ['rol' => 'coordinador']) }}" style="display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.45rem 0.5rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 0.72rem; font-weight: 700; color: #b45309; text-decoration: none;">
                                     <span>Coordinador</span>
-                                </a>
-                                <a href="{{ route('dashboard', ['rol' => 'director']) }}" style="display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.45rem 0.5rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 0.72rem; font-weight: 700; color: var(--unefa-navy); text-decoration: none;">
-                                    <span>Director</span>
                                 </a>
                             </div>
                         </div>

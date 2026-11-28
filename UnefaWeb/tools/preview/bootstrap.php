@@ -52,7 +52,6 @@ if (!function_exists('route')) {
             'dashboard.estudiante' => '/dashboard/estudiante',
             'dashboard.profesor' => '/dashboard/profesor',
             'dashboard.coordinador' => '/dashboard/coordinador',
-            'dashboard.director' => '/dashboard/director',
         ];
 
         if (!isset($rutas[$name])) {
@@ -84,7 +83,7 @@ function unefa_resolver_path(string $path): ?array
         return $mapa[$path];
     }
 
-    $rolesPermitidos = ['estudiante', 'profesor', 'coordinador', 'director'];
+    $rolesPermitidos = ['estudiante', 'profesor', 'coordinador'];
 
     if ($path === '/dashboard') {
         $rol = (string) ($_GET['rol'] ?? 'estudiante');
@@ -99,7 +98,7 @@ function unefa_resolver_path(string $path): ?array
         ];
     }
 
-    if (preg_match('#^/dashboard/(estudiante|profesor|coordinador|director)(?:/([a-z0-9-]+))?$#', $path, $coincidencias)) {
+    if (preg_match('#^/dashboard/(estudiante|profesor|coordinador)(?:/([a-z0-9-]+))?$#', $path, $coincidencias)) {
         return [
             'vista' => 'dashboard.index',
             'data' => [

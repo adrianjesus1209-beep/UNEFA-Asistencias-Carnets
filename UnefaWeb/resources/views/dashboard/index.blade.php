@@ -249,25 +249,6 @@
                 ['titulo' => 'Módulo de coordinación en preparación', 'detalle' => 'Las secciones de supervisión se integrarán aquí.', 'noLeida' => false],
             ],
         ],
-        'director' => [
-            'tituloRol' => 'Director',
-            'marcaHeader' => 'UNEFA · DIRECCIÓN',
-            'subtituloHeader' => 'Dirección General de Núcleo · Mando Institucional',
-            'insigniaRol' => 'ROL: DIRECTOR',
-            'tituloMenu' => 'Dirección de Núcleo',
-            'usuario' => [
-                'nombreHeader' => 'Roberto Silva',
-                'nombreCorto' => 'Cnel. Roberto Silva',
-                'nombreCompleto' => 'Cnel. Roberto Silva Pacheco',
-                'cedula' => 'V-09.876.543',
-            ],
-            'menu' => [
-                ['clave' => 'inicio', 'etiqueta' => 'Inicio', 'icono' => 'home'],
-            ],
-            'notificaciones' => [
-                ['titulo' => 'Módulo directivo en preparación', 'detalle' => 'Las secciones ejecutivas se integrarán aquí.', 'noLeida' => false],
-            ],
-        ],
     ];
 
     $rol = array_key_exists($rol ?? 'estudiante', $rolesConfig) ? $rol : 'estudiante';

@@ -120,12 +120,12 @@
       }
 
       const destEstudiante = form ? form.getAttribute("data-destino-estudiante") : "/dashboard/estudiante";
-      const destPersonal = form ? form.getAttribute("data-destino-personal") : "/dashboard/director";
+      const destPersonal = form ? form.getAttribute("data-destino-personal") : "/dashboard/profesor";
 
       if (currentRole === "student") {
         window.location.href = destEstudiante || "/dashboard/estudiante";
       } else {
-        window.location.href = destPersonal || "/dashboard/director";
+        window.location.href = destPersonal || "/dashboard/profesor";
       }
     }, 600);
   };
