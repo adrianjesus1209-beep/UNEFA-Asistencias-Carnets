@@ -235,18 +235,34 @@
             'marcaHeader' => 'UNEFA · COORDINACIÓN',
             'subtituloHeader' => 'Decanato Académico · Supervisión de Carrera',
             'insigniaRol' => 'ROL: COORDINADOR',
-            'tituloMenu' => 'Gestión Académica',
+            'tituloMenu' => 'Gestión de Carrera',
             'usuario' => [
                 'nombreHeader' => 'Marcos Peña',
                 'nombreCorto' => 'Dr. Marcos Peña',
                 'nombreCompleto' => 'Dr. Marcos Peña Colmenares',
                 'cedula' => 'V-11.234.567',
+                'cargo' => 'Coordinación de Ingeniería de Sistemas y Telemática',
+                'nucleo' => 'Núcleo Caracas',
+                'serial' => 'COORD-SIS-2026',
             ],
             'menu' => [
                 ['clave' => 'inicio', 'etiqueta' => 'Inicio', 'icono' => 'home'],
             ],
             'notificaciones' => [
-                ['titulo' => 'Módulo de coordinación en preparación', 'detalle' => 'Las secciones de supervisión se integrarán aquí.', 'noLeida' => false],
+                ['titulo' => 'Actas de asistencia pendientes', 'detalle' => '6 actas por consignar del periodo 2026-II.', 'noLeida' => true],
+                ['titulo' => 'Periodo académico 2026-II', 'detalle' => 'Periodo abierto bajo supervisión de Coordinación.', 'noLeida' => false],
+                ['titulo' => 'Control de asistencia docente', 'detalle' => '20 de 22 docentes registrados en aula.', 'noLeida' => true],
+            ],
+            'secciones' => [
+                'inicio' => [
+                    'vista' => 'dashboard.sections.coordinador.inicio',
+                    'tituloPagina' => 'Panel de Coordinación Académica — UNEFA',
+                    'descripcionPagina' => 'Supervisión de carrera, docentes, asistencia y gestión departamental',
+                    'breadcrumbs' => [
+                        ['texto' => 'Inicio'],
+                        ['texto' => 'Panel de Coordinación'],
+                    ],
+                ],
             ],
         ],
     ];

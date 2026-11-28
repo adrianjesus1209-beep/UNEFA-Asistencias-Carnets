@@ -1564,4 +1564,106 @@
             }
         });
     }
+
+    // -------------------------------------------------------------------------
+    // Modulo Coordinacion - Registro de docentes y control de periodos
+    // -------------------------------------------------------------------------
+    var coordTeacherDialog = document.getElementById('coordAddTeacherDialog');
+    var coordTeacherForm = document.getElementById('coordAddTeacherForm');
+    var coordTeachersBody = document.getElementById('coordTeachersBody');
+    var coordTeacherCount = document.getElementById('coordTeacherCount');
+    var coordTeacherFeedback = document.getElementById('coordTeacherFeedback');
+    var coordOpenTeacherBtn = document.getElementById('coordAddTeacherButton');
+
+    if (coordTeacherDialog && coordOpenTeacherBtn) {
+        coordOpenTeacherBtn.addEventListener('click', function () {
+            coordTeacherDialog.showModal();
+        });
+
+        ['coordCloseTeacherDialog', 'coordCancelTeacherDialog'].forEach(function (id) {
+            var closeBtn = document.getElementById(id);
+            if (closeBtn) {
+                closeBtn.addEventListener('click', function () {
+                    coordTeacherDialog.close();
+                });
+            }
+        });
+    }
+
+    if (coordTeacherForm && coordTeachersBody && coordTeacherFeedback) {
+        coordTeacherForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (!coordTeacherForm.reportValidity()) return;
+
+            var nombre = document.getElementById('coordNewTeacherName').value.trim();
+            var cedula = document.getElementById('coordNewTeacherId').value.trim();
+            var correo = document.getElementById('coordNewTeacherEmail').value.trim();
+            var area = document.getElementById('coordNewTeacherArea').value.trim();
+            var cedulasExistentes = Array.from(coordTeachersBody.querySelectorAll('tr td:nth-child(2)'))
+                .map(function (cell) { return cell.textContent.trim().toLowerCase(); });
+
+            if (cedulasExistentes.includes(cedula.toLowerCase())) {
+                coordTeacherFeedback.textContent = 'Ya existe un profesor registrado con esa cédula.';
+                return;
+            }
+
+            var row = document.createElement('tr');
+            [nombre, cedula, correo, area].forEach(function (value, index) {
+                var cell = document.createElement(index === 0 ? 'th' : 'td');
+                cell.textContent = value;
+                cell.className = 'py-3 px-4';
+                if (index === 0) {
+                    cell.scope = 'row';
+                    cell.classList.add('font-bold', 'text-unefa-navy');
+                } else if (index === 1) {
+                    cell.classList.add('font-mono', 'text-xs');
+                }
+                row.appendChild(cell);
+            });
+
+            coordTeachersBody.prepend(row);
+            if (coordTeacherCount) {
+                coordTeacherCount.textContent = String(Number(coordTeacherCount.textContent) + 1);
+            }
+            coordTeacherFeedback.textContent = 'Profesor añadido a la vista de demostración; no se guardó en un servidor.';
+            coordTeacherForm.reset();
+            coordTeacherDialog.close();
+        });
+    }
+
+    var coordCurrentPeriodStatus = document.getElementById('coordCurrentPeriodStatus');
+    var coordNextPeriodStatus = document.getElementById('coordNextPeriodStatus');
+    var coordPeriodFeedback = document.getElementById('coordPeriodFeedback');
+    var coordClosePeriodBtn = document.getElementById('coordClosePeriod');
+    var coordOpenPeriodBtn = document.getElementById('coordOpenPeriod');
+
+    function setCoordinatorPeriod(button, status, isOpen, feedback) {
+        button.setAttribute('aria-pressed', isOpen ? 'true' : 'false');
+        button.textContent = (isOpen ? 'Cerrar periodo ' : 'Abrir periodo ') + button.getAttribute('data-period');
+        status.textContent = isOpen ? 'Abierto' : 'Cerrado';
+        status.className = isOpen
+            ? 'px-2.5 py-1 rounded-full bg-unefa-green/10 text-[#047857] text-xs font-extrabold'
+            : 'px-2.5 py-1 rounded-full bg-bg-tertiary text-text-muted text-xs font-extrabold';
+        feedback.textContent = 'Periodo ' + button.getAttribute('data-period') + ' ' + (isOpen ? 'abierto' : 'cerrado') + ' en esta demostración local; el cambio no se guardó en un servidor.';
+    }
+
+    if (coordCurrentPeriodStatus && coordNextPeriodStatus && coordPeriodFeedback && coordClosePeriodBtn && coordOpenPeriodBtn) {
+        coordClosePeriodBtn.addEventListener('click', function () {
+            var nextOpen = coordClosePeriodBtn.getAttribute('aria-pressed') !== 'true';
+            if (nextOpen && coordOpenPeriodBtn.getAttribute('aria-pressed') === 'true') {
+                coordPeriodFeedback.textContent = 'Cierra el periodo 2027-I antes de volver a abrir 2026-II.';
+                return;
+            }
+            setCoordinatorPeriod(coordClosePeriodBtn, coordCurrentPeriodStatus, nextOpen, coordPeriodFeedback);
+        });
+
+        coordOpenPeriodBtn.addEventListener('click', function () {
+            var nextOpen = coordOpenPeriodBtn.getAttribute('aria-pressed') !== 'true';
+            if (nextOpen && coordClosePeriodBtn.getAttribute('aria-pressed') === 'true') {
+                coordPeriodFeedback.textContent = 'Cierra el periodo 2026-II antes de abrir el siguiente.';
+                return;
+            }
+            setCoordinatorPeriod(coordOpenPeriodBtn, coordNextPeriodStatus, nextOpen, coordPeriodFeedback);
+        });
+    }
 })();
