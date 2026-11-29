@@ -2,7 +2,7 @@
 ## Sistema Unificado de Control de Asistencias y Carnetización Digital — UNEFA
 
 > [!NOTE]
-> Este documento esta basado en los requerimientos, migraciones y vistas que actualmente posee el sistema. El mismo se actualizará con el avance del desarrollo del sistema.
+> Este documento esta basado en los requerimientos, migraciones y vistas que actualmente posee el sistema. El mismo se actualizará con el avance del desarrollo.
 
 ## 1. Casos de Uso — Público / Acceso General
 
