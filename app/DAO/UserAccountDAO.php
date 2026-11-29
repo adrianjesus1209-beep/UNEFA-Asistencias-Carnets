@@ -11,24 +11,35 @@ use App\Support\Sanitizer;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-class UserAccountDAO implements UserAccountDAOInterface {
-    public function findById(int $id): ?UserAccount {
+class UserAccountDAO implements UserAccountDAOInterface
+{
+    /* ============================================================
+     * BÚSQUEDAS BASE
+     * ============================================================ */
+
+    public function findById(int $id): ?UserAccount
+    {
         return UserAccount::find($id);
     }
 
-    public function findByUsername(string $username): ?UserAccount {
+    public function findByUsername(string $username): ?UserAccount
+    {
         $username = Sanitizer::clean($username);
         if (!$username) return null;
+
         return UserAccount::where('username', $username)->first();
     }
 
-    public function findByEmail(string $email): ?UserAccount {
+    public function findByEmail(string $email): ?UserAccount
+    {
         $email = strtolower(trim((string) $email));
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return null;
+
         return UserAccount::where('email', $email)->first();
     }
 
-    public function findByIdNumber(string $idType, string $idNumber): ?UserAccount {
+    public function findByIdNumber(string $idType, string $idNumber): ?UserAccount
+    {
         $idType   = strtoupper(trim($idType)) === 'E' ? 'E' : 'V';
         $idNumber = Sanitizer::cedula($idNumber);
         if (!$idNumber) return null;
@@ -41,19 +52,31 @@ class UserAccountDAO implements UserAccountDAOInterface {
             ->first();
     }
 
-    public function create(array $data): UserAccount {
+    /* ============================================================
+     * CREACIÓN / ACTUALIZACIÓN
+     * ============================================================ */
+
+    public function create(array $data): UserAccount
+    {
         return UserAccount::create($data);
     }
 
-    public function updateStatus(int $id, string $status): bool {
+    public function updateStatus(int $id, string $status): bool
+    {
         return (bool) UserAccount::where('id', $id)->update(['status' => $status]);
     }
 
-    public function updatePassword(int $id, string $passwordHash): bool {
+    public function updatePassword(int $id, string $passwordHash): bool
+    {
         return (bool) UserAccount::where('id', $id)->update(['password_hash' => $passwordHash]);
     }
 
-    public function updateSecurityToken(int $id, string $tokenHash, string $tokenPrefix): bool {
+    /* ============================================================
+     * SECURITY TOKEN
+     * ============================================================ */
+
+    public function updateSecurityToken(int $id, string $tokenHash, string $tokenPrefix): bool
+    {
         return (bool) UserAccount::where('id', $id)->update([
             'security_token_hash'       => $tokenHash,
             'security_token_prefix'     => $tokenPrefix,
@@ -62,20 +85,26 @@ class UserAccountDAO implements UserAccountDAOInterface {
         ]);
     }
 
-    public function revokeSecurityToken(int $id): bool {
+    public function revokeSecurityToken(int $id): bool
+    {
         return (bool) UserAccount::where('id', $id)->update([
             'security_token_revoked_at' => now(),
         ]);
     }
 
-    public function findBySecurityTokenHash(string $tokenHash): ?UserAccount {
+    public function findBySecurityTokenHash(string $tokenHash): ?UserAccount
+    {
         return UserAccount::where('security_token_hash', $tokenHash)
             ->whereNull('security_token_revoked_at')
             ->first();
     }
 
-    // Consultas del estudiante como usuario
-    public function hasActiveStudentRole(int $userId): bool {
+    /* ============================================================
+     * CONSULTAS DEL ESTUDIANTE
+     * ============================================================ */
+
+    public function hasActiveStudentRole(int $userId): bool
+    {
         $user = $this->findById($userId);
         if (!$user || !$user->isActive()) {
             return false;
@@ -87,7 +116,8 @@ class UserAccountDAO implements UserAccountDAOInterface {
             ->exists();
     }
 
-    public function findStudentWithProfileAndCareer(int $studentId): ?UserAccount {
+    public function findStudentWithProfileAndCareer(int $studentId): ?UserAccount
+    {
         $user = $this->findById($studentId);
         if (!$user || !$user->isActive()) {
             return null;
@@ -108,7 +138,8 @@ class UserAccountDAO implements UserAccountDAOInterface {
         ]);
     }
 
-    public function studentOwnsSession(int $studentId, int $sessionId): bool {
+    public function studentOwnsSession(int $studentId, int $sessionId): bool
+    {
         $session = ClassSession::find($sessionId);
         if (!$session) {
             return false;
@@ -120,7 +151,8 @@ class UserAccountDAO implements UserAccountDAOInterface {
             ->exists();
     }
 
-    public function sessionCountsBySections(array $sectionIds): array {
+    public function sessionCountsBySections(array $sectionIds): array
+    {
         if ($sectionIds === []) {
             return [];
         }
@@ -132,7 +164,8 @@ class UserAccountDAO implements UserAccountDAOInterface {
             ->all();
     }
 
-    public function attendedCountsByStudentAndSections(int $studentId, array $sectionIds): array {
+    public function attendedCountsByStudentAndSections(int $studentId, array $sectionIds): array
+    {
         if ($sectionIds === []) {
             return [];
         }
@@ -148,7 +181,8 @@ class UserAccountDAO implements UserAccountDAOInterface {
             ->all();
     }
 
-    public function documentsByUser(int $userId, int $limit = 10): Collection {
+    public function documentsByUser(int $userId, int $limit = 10): Collection
+    {
         return DB::table('document_registration')
             ->where('user_id', $userId)
             ->orderByDesc('uploaded_at')
@@ -157,7 +191,67 @@ class UserAccountDAO implements UserAccountDAOInterface {
             ->get();
     }
 
-    public function createDocument(array $data): int {
+    public function createDocument(array $data): int
+    {
         return (int) DB::table('document_registration')->insertGetId($data);
+    }
+
+    /* ============================================================
+     * CONSULTAS DEL DIRECTOR
+     * ============================================================ */
+
+    public function findWithProfile(int $userId): ?UserAccount
+    {
+        return UserAccount::with('profile')->find($userId);
+    }
+
+    public function activeCoordinatorsWithProfile(): Collection
+    {
+        return UserAccount::query()
+            ->join('user_role', 'user_role.user_id', '=', 'user_account.id')
+            ->join('system_role', 'system_role.id', '=', 'user_role.role_id')
+            ->leftJoin('profile', 'profile.id', '=', 'user_account.profile_id')
+            ->where('user_account.status', 'Approved')
+            ->where('user_role.is_active', 1)
+            ->where('system_role.role_name', 'Academic Coordinator')
+            ->select(
+                'user_account.id',
+                'user_account.username',
+                'profile.first_name',
+                'profile.last_name',
+                'profile.id_number'
+            )
+            ->orderBy('profile.last_name')
+            ->get();
+    }
+
+    public function isActiveCoordinator(int $userId): bool
+    {
+        return DB::table('user_role')
+            ->join('system_role', 'system_role.id', '=', 'user_role.role_id')
+            ->where('user_role.user_id', $userId)
+            ->where('user_role.is_active', 1)
+            ->where('system_role.role_name', 'Academic Coordinator')
+            ->exists();
+    }
+
+    /**
+     * Personal activo operativo:
+     * SOLO docentes y coordinadores aprobados con rol activo.
+     * Excluye Student, Director y Super Administrator.
+     */
+    public function countActiveStaff(): int
+    {
+        return UserAccount::query()
+            ->join('user_role', 'user_role.user_id', '=', 'user_account.id')
+            ->join('system_role', 'system_role.id', '=', 'user_role.role_id')
+            ->where('user_account.status', 'Approved')
+            ->where('user_role.is_active', 1)
+            ->whereIn('system_role.role_name', [
+                'Teacher',
+                'Academic Coordinator',
+            ])
+            ->distinct('user_account.id')
+            ->count('user_account.id');
     }
 }

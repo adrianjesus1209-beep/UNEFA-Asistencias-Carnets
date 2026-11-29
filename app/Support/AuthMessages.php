@@ -4,6 +4,10 @@ namespace App\Support;
 
 final class AuthMessages
 {
+    /* ============================================================
+     * VALIDACIÓN
+     * ============================================================ */
+
     public static function validation(): array
     {
         return [
@@ -17,6 +21,10 @@ final class AuthMessages
             'device_name.max'   => 'El nombre del dispositivo excede el límite permitido.',
         ];
     }
+
+    /* ============================================================
+     * AUTENTICACIÓN
+     * ============================================================ */
 
     public static function tooManyAttempts(int $minutes): string
     {
@@ -38,11 +46,6 @@ final class AuthMessages
         return 'Su cuenta no se encuentra activa o aprobada.';
     }
 
-    public static function unauthorizedModule(): string
-    {
-        return 'No tiene permisos para acceder a este módulo.';
-    }
-
     public static function unauthenticated(): string
     {
         return 'Debe iniciar sesión para acceder a este recurso.';
@@ -56,5 +59,34 @@ final class AuthMessages
     public static function logoutSuccess(): string
     {
         return 'Sesión cerrada correctamente.';
+    }
+
+    /* ============================================================
+     * AUTORIZACIÓN POR ROL / DASHBOARD
+     * ============================================================ */
+
+    public static function unauthorizedModule(): string
+    {
+        return 'No tiene permisos para acceder a este módulo.';
+    }
+
+    public static function unauthorizedDashboard(): string
+    {
+        return 'No tiene permisos para acceder a este panel.';
+    }
+
+    public static function unauthorizedCareer(): string
+    {
+        return 'No tiene autorización para consultar datos de otra carrera.';
+    }
+
+    public static function noAssignedCareer(): string
+    {
+        return 'No tiene una carrera asignada en el sistema.';
+    }
+
+    public static function noActivePeriod(): string
+    {
+        return 'No hay un período académico activo en el sistema.';
     }
 }

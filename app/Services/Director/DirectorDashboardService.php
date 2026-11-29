@@ -8,12 +8,12 @@ use App\DAO\Contracts\AuditLogDAOInterface;
 use App\DAO\Contracts\CareerDAOInterface;
 use App\DAO\Contracts\RoleDAOInterface;
 use App\DAO\Contracts\SectionEnrollmentDAOInterface;
+use App\DAO\Contracts\UserAccountDAOInterface;
 use App\Models\Profile;
 use App\Models\UserAccount;
 use App\Support\Sanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 class DirectorDashboardService
 {
@@ -24,6 +24,7 @@ class DirectorDashboardService
         private readonly SectionEnrollmentDAOInterface $enrollmentDAO,
         private readonly AttendanceDAOInterface $attendanceDAO,
         private readonly AuditLogDAOInterface $auditLogDAO,
+        private readonly UserAccountDAOInterface $userDAO,
     ) {}
 
     public function resolveAuthenticatedUserId(Request $request): ?int
@@ -45,15 +46,13 @@ class DirectorDashboardService
 
     public function hasAuthorizedDirectorRole(int $userId): bool
     {
-        $user = UserAccount::find($userId);
+        $user = $this->userDAO->findById($userId);
         if (!$user || !$user->isActive()) {
             return false;
         }
 
-        $roles = $this->roleDAO->activeRolesForUser($userId);
-        foreach ($roles as $role) {
-            $roleName = (string) ($role->role_name ?? '');
-            if (in_array($roleName, ['Director', 'Super Administrator'], true)) {
+        foreach ($this->roleDAO->activeRolesForUser($userId) as $role) {
+            if (in_array((string) ($role->role_name ?? ''), ['Director', 'Super Administrator'], true)) {
                 return true;
             }
         }
@@ -63,7 +62,7 @@ class DirectorDashboardService
 
     public function getDashboardData(int $userId, array $filters = []): array
     {
-        $account = UserAccount::with('profile')->find($userId);
+        $account = $this->userDAO->findWithProfile($userId);
         $profile = $account?->profile;
 
         $activePeriod = isset($filters['period_id']) && (int) $filters['period_id'] > 0
@@ -72,26 +71,25 @@ class DirectorDashboardService
 
         $activePeriod ??= $this->periodDAO->active();
         $periodId = $activePeriod?->id ?? 1;
-        $periodName = Sanitizer::clean((string) ($activePeriod?->period_name ?? '2026-1')) ?? '2026-1';
+        $periodName = Sanitizer::clean((string) ($activePeriod?->period_name ?? '')) ?? '';
 
         $periodStats = $this->periodDAO->statistics($periodId);
         $totalEnrollments = (int) ($periodStats['enrollments'] ?? $this->enrollmentDAO->globalEnrollmentCount($periodId));
-        $attendanceRate = (float) ($periodStats['attendance_rate'] ?? $this->attendanceDAO->globalStatisticsByPeriod($periodId)['rate'] ?? 95.1);
+        $attendanceRate = (float) ($periodStats['attendance_rate'] ?? 0.0);
 
         $coordinatorsMap = $this->getAvailableCoordinatorsMap();
-        $careers = $this->careerDAO->all();
+        $careers = $this->careerDAO->allWithStatistics();
         $careerItems = [];
         $totalStudents = 0;
-        $totalTeachers = 0;
 
         foreach ($careers as $career) {
+            $students = (int) ($career->student_count ?? 0);
+            $sections = (int) ($career->active_section_count ?? 0);
+
             $stats = $this->careerDAO->statisticsByCareer((int) $career->id);
-            $students = (int) ($stats['students'] ?? 0);
             $teachers = (int) ($stats['teachers'] ?? 0);
-            $sections = (int) ($stats['sections'] ?? 0);
 
             $totalStudents += $students;
-            $totalTeachers += $teachers;
 
             $coordId = $career->coordinator_id ? (int) $career->coordinator_id : null;
             $coordName = ($coordId !== null && isset($coordinatorsMap[$coordId]))
@@ -111,11 +109,10 @@ class DirectorDashboardService
             ];
         }
 
-        $qrTodayCount = DB::table('attendance')
-            ->join('class_session', 'class_session.id', '=', 'attendance.session_id')
-            ->where('class_session.period_id', $periodId)
-            ->where('attendance.registration_method', 'QR')
-            ->count();
+        // Personal activo = SOLO docentes + coordinadores (excluye director y admin)
+        $totalStaff = $this->userDAO->countActiveStaff();
+
+        $qrTodayCount = $this->attendanceDAO->countQrAccessesByPeriod($periodId);
 
         $coordinatorOptions = [];
         foreach ($coordinatorsMap as $id => $label) {
@@ -132,11 +129,10 @@ class DirectorDashboardService
                 'nombre' => $periodName,
             ],
             'metricas' => [
-                'matricula_total'    => number_format($totalStudents > 0 ? $totalStudents : $totalEnrollments, 0, ',', '.'),
-                'personal_activo'    => number_format($totalTeachers, 0, ',', '.'),
+                'matricula_total'    => $totalStudents,
+                'personal_activo'    => $totalStaff,
                 'asistencia_general' => number_format($attendanceRate, 1, '.', '') . '%',
-                'gratuidad'          => '100%',
-                'lecturas_qr'        => number_format($qrTodayCount, 0, ',', '.') . ' lecturas',
+                'lecturas_qr'        => $qrTodayCount,
             ],
             'carreras'      => $careerItems,
             'coordinadores' => $coordinatorOptions,
@@ -150,25 +146,16 @@ class DirectorDashboardService
             return ['ok' => false, 'message' => 'La carrera indicada no existe.'];
         }
 
-        $coordinatorAccount = UserAccount::with('profile')->find($coordinatorId);
+        $coordinatorAccount = $this->userDAO->findWithProfile($coordinatorId);
         if (!$coordinatorAccount || !$coordinatorAccount->isActive()) {
             return ['ok' => false, 'message' => 'La cuenta del coordinador no está activa o aprobada.'];
         }
 
-        $hasCoordinatorRole = false;
-        foreach ($this->roleDAO->activeRolesForUser($coordinatorId) as $role) {
-            if (($role->role_name ?? '') === 'Academic Coordinator') {
-                $hasCoordinatorRole = true;
-                break;
-            }
-        }
-
-        if (!$hasCoordinatorRole) {
+        if (!$this->userDAO->isActiveCoordinator($coordinatorId)) {
             return ['ok' => false, 'message' => 'El usuario seleccionado no tiene el rol de Coordinador Académico activo.'];
         }
 
-        $updated = $this->careerDAO->assignCoordinator($careerId, $coordinatorId);
-        if (!$updated) {
+        if (!$this->careerDAO->assignCoordinator($careerId, $coordinatorId)) {
             return ['ok' => false, 'message' => 'No fue posible actualizar el coordinador de la carrera.'];
         }
 
@@ -184,22 +171,7 @@ class DirectorDashboardService
 
     private function getAvailableCoordinatorsMap(): array
     {
-        $rows = DB::table('user_account')
-            ->join('user_role', 'user_role.user_id', '=', 'user_account.id')
-            ->join('system_role', 'system_role.id', '=', 'user_role.role_id')
-            ->leftJoin('profile', 'profile.id', '=', 'user_account.profile_id')
-            ->where('user_account.status', 'Approved')
-            ->where('user_role.is_active', 1)
-            ->where('system_role.role_name', 'Academic Coordinator')
-            ->select(
-                'user_account.id',
-                'user_account.username',
-                'profile.first_name',
-                'profile.last_name',
-                'profile.id_number'
-            )
-            ->orderBy('profile.last_name')
-            ->get();
+        $rows = $this->userDAO->activeCoordinatorsWithProfile();
 
         $map = [];
         foreach ($rows as $row) {

@@ -60,7 +60,9 @@ class DirectorDashboardRequest extends FormRequest
     {
         return [
             'period_id.integer'  => 'El período académico seleccionado no es válido.',
+            'period_id.min'      => 'El período académico seleccionado no es válido.',
             'career_id.integer'  => 'La carrera seleccionada no es válida.',
+            'career_id.min'      => 'La carrera seleccionada no es válida.',
             'cedula.regex'       => 'La cédula solo debe contener números.',
             'first_name.regex'   => 'Los nombres solo deben contener letras.',
             'last_name.regex'    => 'Los apellidos solo deben contener letras.',

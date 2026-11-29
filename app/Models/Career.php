@@ -9,9 +9,12 @@ class Career extends Model
 {
     protected $table = 'career';
 
+    public $timestamps = false;
+
     protected $fillable = [
         'career_code',
         'career_name',
+        'coordinator_id',
     ];
 
     public function profiles(): HasMany

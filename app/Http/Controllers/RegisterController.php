@@ -2,180 +2,136 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\DAO\Contracts\AuditLogDAOInterface;
+use App\DAO\Contracts\CareerDAOInterface;
+use App\DAO\Contracts\ProfileDAOInterface;
+use App\DAO\Contracts\RoleDAOInterface;
+use App\DAO\Contracts\UserAccountDAOInterface;
+use App\Http\Requests\RegisterRequest;
+use App\Services\SecurityTokenService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Validator;
 
 class RegisterController extends Controller
 {
-    public function __invoke(Request $request)
+    public function __construct(
+        private readonly UserAccountDAOInterface $userDAO,
+        private readonly ProfileDAOInterface $profileDAO,
+        private readonly CareerDAOInterface $careerDAO,
+        private readonly RoleDAOInterface $roleDAO,
+        private readonly AuditLogDAOInterface $auditLogDAO,
+        private readonly SecurityTokenService $securityTokens,
+    ) {}
+
+    public function __invoke(RegisterRequest $request): RedirectResponse
     {
-        $cedula = preg_replace('/\D+/', '', (string) $request->input('cedula', $request->input('reg_cedula', '')));
-        $nacionalidad = $request->input('nacionalidad', $request->input('reg_docType', 'V'));
-        $telefono = $request->input('telefono', $request->input('reg_telefono', ''));
-        $nombres = trim($request->input('nombres', $request->input('reg_nombres', '')));
-        $apellidos = trim($request->input('apellidos', $request->input('reg_apellidos', '')));
-        $email = strtolower(trim($request->input('email', $request->input('reg_email', ''))));
-        $password = $request->input('password', $request->input('reg_password', ''));
-        $confirmPassword = $request->input('password_confirmation', $request->input('reg_confirmPassword', ''));
-        $carrera = trim($request->input('carrera', $request->input('reg_carrera', '')));
-        $municipio = trim($request->input('municipio', $request->input('reg_municipio', '')));
-        $direccion = trim($request->input('direccion', $request->input('reg_direccion', '')));
-        $estado = trim($request->input('estado', $request->input('reg_estado', '')));
-        $sede = trim($request->input('sede', $request->input('reg_sede', '')));
-        $nivel = trim($request->input('nivel', $request->input('reg_nivel', '')));
-        $turno = trim($request->input('turno', $request->input('reg_turno', '')));
-        $condicion = trim($request->input('condicion', $request->input('reg_condicion', '')));
-        $promedio = trim($request->input('promedio', $request->input('reg_promedio', '')));
+        // 1) Datos ya validados y sanitizados por RegisterRequest
+        $data = $request->validated();
 
-        $validator = Validator::make([
-            'cedula' => $cedula,
-            'nacionalidad' => strtoupper($nacionalidad),
-            'telefono' => $telefono,
-            'nombres' => $nombres,
-            'apellidos' => $apellidos,
-            'email' => $email,
-            'password' => $password,
-            'confirm_password' => $confirmPassword,
-            'carrera' => $carrera,
-            'municipio' => $municipio,
-            'direccion' => $direccion,
-            'estado' => $estado,
-            'sede' => $sede,
-            'nivel' => $nivel,
-            'turno' => $turno,
-            'condicion' => $condicion,
-            'promedio' => $promedio,
-        ], [
-            'cedula' => 'required|min:7|max:9|unique:profile,id_number',
-            'nacionalidad' => 'required|in:V,E',
-            'telefono' => 'required|max:20|regex:/^[0-9+\- ()]+$/',
-            'nombres' => 'required|max:100',
-            'apellidos' => 'required|max:100',
-            'email' => 'required|email|max:100|unique:user_account,email',
-            'password' => 'required|min:8|max:255|same:confirm_password',
-            'confirm_password' => 'required',
-            'carrera' => 'required|max:100',
-            'municipio' => 'required|max:100',
-            'direccion' => 'required|max:255',
-            'estado' => 'required|max:100',
-            'sede' => 'required|max:100',
-            'nivel' => 'required|max:50',
-            'turno' => 'required|max:50',
-            'condicion' => 'required|max:100',
-            'promedio' => 'required|numeric|min:1|max:20',
-        ]);
+        $cedula       = $data['cedula'];
+        $nacionalidad = $data['nacionalidad'];
+        $telefono     = $data['telefono'];
+        $nombres      = $data['nombres'];
+        $apellidos    = $data['apellidos'];
+        $email        = $data['email'];
+        $password     = $data['password'];
+        $carrera      = $data['carrera'];
+        $municipio    = $data['municipio'];
+        $direccion    = $data['direccion'];
+        $estado       = $data['estado'];
+        $sede         = $data['sede'];
+        $nivel        = $data['nivel'];
+        $turno        = $data['turno'];
+        $condicion    = $data['condicion'];
+        $promedio     = $data['promedio'];
 
-        if ($validator->fails()) {
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'message' => 'Los datos del registro no son válidos.',
-                    'errors' => $validator->errors(),
-                ], 422);
-            }
-
-            return back()
-                ->withErrors($validator)
-                ->withInput($request->except(['password', 'password_confirmation', 'reg_password', 'reg_confirmPassword']));
-        }
-
-        $partesNombres = explode(' ', $nombres, 2);
-        $firstName = mb_substr($partesNombres[0], 0, 50);
-        $middleName = isset($partesNombres[1]) ? mb_substr($partesNombres[1], 0, 50) : null;
-
-        $partesApellidos = explode(' ', $apellidos, 2);
-        $lastName = mb_substr($partesApellidos[0], 0, 50);
-        $secondLastName = isset($partesApellidos[1]) ? mb_substr($partesApellidos[1], 0, 50) : null;
-
-        $careerId = DB::table('career')
-            ->where('career_code', $carrera)
-            ->orWhere('career_name', $carrera)
-            ->value('id');
-
-        if (!$careerId) {
-            $careerId = DB::table('career')->value('id');
-        }
+        // 2) Resolver carrera (vía DAO)
+        $careerId = $this->careerDAO->findIdByCodeOrName($carrera)
+            ?? $this->careerDAO->firstId();
 
         if (!$careerId) {
             return back()
-                ->withInput($request->except(['password', 'password_confirmation', 'reg_password', 'reg_confirmPassword']))
+                ->withInput($request->except(['password', 'password_confirmation']))
                 ->withErrors(['carrera' => 'No hay carreras registradas en el sistema.']);
         }
 
-        $address = $direccion . ', ' . $municipio . ', ' . $estado . ', ' . $sede
-            . ' | Nivel: ' . $nivel
-            . ' | Carrera: ' . $carrera
-            . ' | Turno: ' . $turno
-            . ' | Modalidad: ' . $condicion
-            . ' | Promedio: ' . $promedio;
-        $address = mb_substr($address, 0, 255);
+        // 3) Separar nombres y apellidos
+        $pNombres   = explode(' ', (string) $nombres, 2);
+        $pApellidos = explode(' ', (string) $apellidos, 2);
 
+        $firstName      = mb_substr($pNombres[0] ?? '', 0, 50);
+        $middleName     = isset($pNombres[1]) ? mb_substr($pNombres[1], 0, 50) : null;
+        $lastName       = mb_substr($pApellidos[0] ?? '', 0, 50);
+        $secondLastName = isset($pApellidos[1]) ? mb_substr($pApellidos[1], 0, 50) : null;
+
+        // 4) Dirección compuesta
+        $address = mb_substr(
+            trim("{$direccion}, {$municipio}, {$estado}, {$sede} | Nivel: {$nivel} | Carrera: {$carrera} | Turno: {$turno} | Modalidad: {$condicion} | Promedio: {$promedio}"),
+            0,
+            255
+        );
+
+        // 5) Transacción: Profile + UserAccount + UserRole + SecurityToken
         try {
-            DB::transaction(function () use (
-                $cedula,
-                $nacionalidad,
-                $telefono,
-                $firstName,
-                $middleName,
-                $lastName,
-                $secondLastName,
-                $email,
-                $password,
-                $careerId,
-                $address
+            $user = DB::transaction(function () use (
+                $cedula, $nacionalidad, $telefono,
+                $firstName, $middleName, $lastName, $secondLastName,
+                $email, $password, $careerId, $address
             ) {
-                $profileId = DB::table('profile')->insertGetId([
-                    'career_id' => $careerId,
-                    'id_number' => $cedula,
-                    'id_type' => strtoupper($nacionalidad),
-                    'first_name' => $firstName,
-                    'middle_name' => $middleName,
-                    'last_name' => $lastName,
-                    'second_last_name' => $secondLastName,
-                    'current_semester' => 1,
+                $profile = $this->profileDAO->create([
+                    'career_id'            => $careerId,
+                    'id_number'            => $cedula,
+                    'id_type'              => $nacionalidad,
+                    'first_name'           => $firstName,
+                    'middle_name'          => $middleName,
+                    'last_name'            => $lastName,
+                    'second_last_name'     => $secondLastName,
+                    'current_semester'     => 1,
                     'has_dragged_subjects' => false,
-                    'address' => $address,
-                    'phone' => mb_substr($telefono, 0, 20),
-                    'profile_picture' => null,
+                    'address'              => $address,
+                    'phone'                => mb_substr($telefono, 0, 20),
+                    'profile_picture'      => null,
                 ]);
 
-                $userId = DB::table('user_account')->insertGetId([
-                    'profile_id' => $profileId,
-                    'username' => $cedula,
-                    'email' => $email,
+                $user = $this->userDAO->create([
+                    'profile_id'    => $profile->id,
+                    'username'      => $cedula,
+                    'email'         => $email,
                     'password_hash' => Hash::make($password),
-                    'qr_token' => 'UNEFA-QR-' . strtoupper($nacionalidad) . $cedula,
-                    'status' => 'Pending',
+                    'qr_token'      => 'UNEFA-QR-' . $nacionalidad . $cedula . '-' . bin2hex(random_bytes(4)),
+                    'status'        => 'Pending',
                 ]);
 
-                $studentRoleId = DB::table('system_role')
-                    ->where('role_name', 'Student')
-                    ->value('id');
-
+                $studentRoleId = $this->roleDAO->findRoleIdByName('Student');
                 if (!$studentRoleId) {
-                    throw new \Exception('El rol Student no existe.');
+                    throw new \RuntimeException('El rol Student no existe en system_role.');
                 }
 
-                DB::table('user_role')->insert([
-                    'user_id' => $userId,
-                    'role_id' => $studentRoleId,
-                    'is_active' => true,
-                ]);
+                $this->roleDAO->assignRoleToUser((int) $user->id, (int) $studentRoleId, true);
+
+                $this->securityTokens->issue($user);
+
+                return $user;
             });
+
+            $this->auditLogDAO->log(
+                (int) $user->id,
+                'user.registered',
+                'Registro de estudiante cédula ' . $nacionalidad . '-' . $cedula,
+                $request->ip()
+            );
+
         } catch (\Throwable $e) {
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'message' => 'No se pudo guardar el registro.',
-                ], 500);
-            }
+            report($e);
 
             return back()
-                ->withInput($request->except(['password', 'password_confirmation', 'reg_password', 'reg_confirmPassword']))
-                ->withErrors(['registro' => 'No se pudo guardar el registro.']);
+                ->withInput($request->except(['password', 'password_confirmation']))
+                ->withErrors(['registro' => 'No se pudo guardar el registro: ' . $e->getMessage()]);
         }
 
-        return redirect()->route('registro')
-            ->with('registro_guardado', 'Registro guardado correctamente.');
+        return redirect()
+            ->route('registro')
+            ->with('registro_guardado', 'Registro guardado correctamente. Su cuenta está pendiente de aprobación por la Coordinación Académica.');
     }
 }

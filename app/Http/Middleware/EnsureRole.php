@@ -19,12 +19,13 @@ class EnsureRole
                 : redirect()->route('login');
         }
 
-        $hasAllowedRole = $user->roles()
+        // Obtener el rol principal activo del usuario (jerarquía más alta asignada en BD)
+        $primaryRole = $user->roles()
             ->wherePivot('is_active', 1)
-            ->whereIn('role_name', $allowedRoles)
-            ->exists();
+            ->orderBy('hierarchy_level')
+            ->value('role_name');
 
-        if (!$hasAllowedRole) {
+        if ($primaryRole === null || !in_array($primaryRole, $allowedRoles, true)) {
             return $request->is('api/*') || $request->expectsJson()
                 ? response()->json(['message' => AuthMessages::unauthorizedModule()], 403)
                 : abort(403, AuthMessages::unauthorizedModule());

@@ -129,4 +129,13 @@ class AttendanceDAO implements AttendanceDAOInterface {
 
         return ['sessions_today' => $sessionsToday];
     }
+
+    public function countQrAccessesByPeriod(int $periodId): int
+{
+    return Attendance::query()
+        ->join('class_session', 'class_session.id', '=', 'attendance.session_id')
+        ->where('class_session.period_id', $periodId)
+        ->where('attendance.registration_method', 'QR')
+        ->count();
+}
 }

@@ -4,7 +4,8 @@ namespace App\DAO\Contracts;
 
 use App\Models\Profile;
 
-interface ProfileDAOInterface {
+interface ProfileDAOInterface
+{
     public function findById(int $id): ?Profile;
     public function findByIdNumber(string $idType, string $idNumber): ?Profile;
     public function existsIdNumber(string $idType, string $idNumber): bool;

@@ -2,30 +2,30 @@
 
 @php
     $director = $director ?? [
-        'nombre'       => 'Director UNEFA',
-        'cedula'       => 'V-0',
-        'departamento' => 'Dirección General de Núcleo',
-        'subtitulo'    => 'Comando y Gestión Académica Institucional',
-        'matricula'    => 'DIR-UNEFA-001',
+        'nombre'       => '',
+        'cedula'       => '',
+        'departamento' => '',
+        'subtitulo'    => '',
+        'matricula'    => '',
     ];
-    $periodo = $periodo ?? ['id' => null, 'nombre' => '2026-1'];
+    $periodo = $periodo ?? [
+        'id'     => null,
+        'nombre' => '',
+    ];
     $metricas = $metricas ?? [
-        'matricula_total'    => '0',
-        'personal_activo'    => '0',
+        'matricula_total'    => 0,
+        'personal_activo'    => 0,
         'asistencia_general' => '0.0%',
-        'gratuidad'          => '100%',
-        'lecturas_qr'        => '0 lecturas',
+        'lecturas_qr'        => 0,
     ];
-    $carreras = $carreras ?? [];
-    $coordinadores = $coordinadores ?? [];
+    $carreras = $carreras ?? collect();
+    $coordinadores = $coordinadores ?? collect();
 @endphp
 
 @section('title', 'Panel Director | Portal UNEFA')
 @section('header-subtitle', 'Panel Director')
 
 @section('content')
-    @include('partials.selector-entidad', ['activo' => 'director'])
-
     @if(session('director_status'))
         <div class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800" role="status">
             {{ session('director_status') }}
@@ -62,7 +62,7 @@
             <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
                 <div class="rounded-[14px] border border-slate-200 bg-slate-50 p-3.5 text-center">
                     <p class="mb-1 text-[22px] font-black text-unefa-navy">{{ $metricas['matricula_total'] }}</p>
-                    <p class="text-[11px] font-semibold text-slate-500">Matrícula total núcleo</p>
+                    <p class="text-[11px] font-semibold text-slate-500">Estudiantes registrados</p>
                 </div>
                 <div class="rounded-[14px] border border-slate-200 bg-slate-50 p-3.5 text-center">
                     <p class="mb-1 text-[22px] font-black text-slate-900">{{ $metricas['personal_activo'] }}</p>
@@ -73,8 +73,8 @@
                     <p class="text-[11px] font-semibold text-slate-500">Asistencia general</p>
                 </div>
                 <div class="rounded-[14px] border border-slate-200 bg-slate-50 p-3.5 text-center">
-                    <p class="mb-1 text-[22px] font-black text-unefa-goldDark">{{ $metricas['gratuidad'] }}</p>
-                    <p class="text-[11px] font-semibold text-slate-500">Gratuidad garantizada</p>
+                    <p class="mb-1 text-[22px] font-black text-unefa-goldDark">{{ $metricas['lecturas_qr'] }}</p>
+                    <p class="text-[11px] font-semibold text-slate-500">Lecturas QR registradas</p>
                 </div>
             </div>
 
@@ -84,7 +84,9 @@
                         <p class="mb-0.5 text-[10px] font-extrabold uppercase tracking-[0.6px] text-unefa-blue">DIRECCIÓN GENERAL Y MANDO</p>
                         <p class="text-base font-black text-slate-900">Supervisión consolidada de carreras</p>
                     </div>
-                    <span class="rounded-lg bg-[rgba(6,21,42,0.1)] px-2 py-1 text-[11px] font-extrabold text-unefa-navy">Período {{ $periodo['nombre'] }}</span>
+                    <span class="rounded-lg bg-[rgba(6,21,42,0.1)] px-2 py-1 text-[11px] font-extrabold text-unefa-navy">
+                        Período {{ $periodo['nombre'] !== '' ? $periodo['nombre'] : 'Sin período activo' }}
+                    </span>
                 </div>
 
                 <div class="mb-3.5 rounded-[14px] border border-slate-200 bg-slate-50 p-3.5">
@@ -93,12 +95,16 @@
                     @forelse($carreras as $carrera)
                         <div class="mb-2.5 last:mb-0">
                             <div class="mb-1 flex flex-wrap justify-between gap-2">
-                                <span class="text-[11px] font-semibold text-slate-700">{{ $carrera['codigo'] }} · {{ $carrera['nombre'] }} ({{ $carrera['coordinador'] }})</span>
-                                <span class="text-[11px] font-extrabold text-unefa-navy">{{ $carrera['alumnos'] }} est. · {{ $carrera['secciones'] }} sec.</span>
+                                <span class="text-[11px] font-semibold text-slate-700">
+                                    {{ $carrera['codigo'] }} · {{ $carrera['nombre'] }} ({{ $carrera['coordinador'] !== '' ? $carrera['coordinador'] : 'Sin asignar' }})
+                                </span>
+                                <span class="text-[11px] font-extrabold text-unefa-navy">
+                                    {{ $carrera['alumnos'] }} est. · {{ $carrera['secciones'] }} sec.
+                                </span>
                             </div>
                         </div>
                     @empty
-                        <p class="text-[11px] font-semibold text-slate-500">No hay carreras registradas en el período actual.</p>
+                        <p class="text-[11px] font-semibold text-slate-500">No hay carreras registradas en la base de datos.</p>
                     @endforelse
                 </div>
 
@@ -107,8 +113,8 @@
                         <span class="flex justify-center">
                             @include('partials.icon', ['name' => 'building-2', 'clase' => 'h-[22px] w-[22px] text-unefa-navy'])
                         </span>
-                        <p class="mb-0.5 mt-1.5 text-base font-black text-slate-900">{{ count($carreras) }} Carreras</p>
-                        <p class="text-[10px] font-semibold text-slate-500">Oferta académica activa</p>
+                        <p class="mb-0.5 mt-1.5 text-base font-black text-slate-900">{{ count($carreras) }}</p>
+                        <p class="text-[10px] font-semibold text-slate-500">Carreras registradas</p>
                     </div>
                     <div class="rounded-[14px] border border-slate-200 bg-slate-50 p-3 text-center">
                         <span class="flex justify-center">
@@ -122,7 +128,7 @@
                             @include('partials.icon', ['name' => 'users', 'clase' => 'h-[22px] w-[22px] text-unefa-green'])
                         </span>
                         <p class="mb-0.5 mt-1.5 text-base font-black text-slate-900">{{ $metricas['matricula_total'] }}</p>
-                        <p class="text-[10px] font-semibold text-slate-500">Estudiantes registrados</p>
+                        <p class="text-[10px] font-semibold text-slate-500">Estudiantes con rol activo</p>
                     </div>
                     <div class="rounded-[14px] border border-slate-200 bg-slate-50 p-3 text-center">
                         <span class="flex justify-center">

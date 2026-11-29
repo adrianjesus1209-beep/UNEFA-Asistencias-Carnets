@@ -61,8 +61,10 @@ class AssignCoordinatorRequest extends FormRequest
         return [
             'career_id.required'      => 'Debe seleccionar una carrera válida.',
             'career_id.integer'       => 'La carrera seleccionada no es válida.',
+            'career_id.min'           => 'La carrera seleccionada no es válida.',
             'coordinator_id.required' => 'Debe seleccionar un coordinador válido.',
             'coordinator_id.integer'  => 'El coordinador seleccionado no es válido.',
+            'coordinator_id.min'      => 'El coordinador seleccionado no es válido.',
             'cedula.regex'            => 'La cédula solo debe contener números.',
             'first_name.regex'        => 'Los nombres solo deben contener letras.',
             'last_name.regex'         => 'Los apellidos solo deben contener letras.',

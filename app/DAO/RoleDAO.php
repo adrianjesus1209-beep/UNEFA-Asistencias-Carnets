@@ -4,6 +4,7 @@ namespace App\DAO;
 
 use App\DAO\Contracts\RoleDAOInterface;
 use App\Models\SystemRole;
+use App\Support\Sanitizer;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -43,5 +44,26 @@ class RoleDAO implements RoleDAOInterface {
             ->first();
 
         return $role?->role_name;
+    }
+
+    public function findRoleIdByName(string $roleName): ?int
+    {
+        $roleName = Sanitizer::clean($roleName);
+        if (!$roleName) {
+            return null;
+        }
+
+        return SystemRole::query()
+            ->where('role_name', $roleName)
+            ->value('id');
+    }
+
+    public function assignRoleToUser(int $userId, int $roleId, bool $isActive = true): bool
+    {
+        return (bool) DB::table('user_role')->insert([
+            'user_id'   => $userId,
+            'role_id'   => $roleId,
+            'is_active' => $isActive,
+        ]);
     }
 }

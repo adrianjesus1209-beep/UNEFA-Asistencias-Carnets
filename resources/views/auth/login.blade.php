@@ -198,31 +198,6 @@
                                 </button>
                             </div>
                         </form>
-
-                        @if (app()->environment('local'))
-                            <div style="margin-top: 1.25rem; padding: 0.85rem; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px;">
-                                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
-                                    <span style="font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--unefa-navy);">
-                                        Acceso Rápido (Solo Local)
-                                    </span>
-                                    <span style="font-size: 0.65rem; color: #64748b; font-weight: 600;">Dashboards</span>
-                                </div>
-                                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.4rem;">
-                                    <a href="{{ route('dashboard.estudiante') }}" style="display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.45rem 0.5rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 0.72rem; font-weight: 700; color: var(--unefa-blue); text-decoration: none;">
-                                        <span>Estudiante</span>
-                                    </a>
-                                    <a href="{{ route('dashboard.profesor') }}" style="display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.45rem 0.5rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 0.72rem; font-weight: 700; color: #0d9488; text-decoration: none;">
-                                        <span>Profesor</span>
-                                    </a>
-                                    <a href="{{ route('dashboard.coordinador') }}" style="display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.45rem 0.5rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 0.72rem; font-weight: 700; color: #b45309; text-decoration: none;">
-                                        <span>Coordinador</span>
-                                    </a>
-                                    <a href="{{ route('dashboard.director') }}" style="display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.45rem 0.5rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 0.72rem; font-weight: 700; color: var(--unefa-navy); text-decoration: none;">
-                                        <span>Director</span>
-                                    </a>
-                                </div>
-                            </div>
-                        @endif
                     </div>
 
                     <div class="terminal-footer">

@@ -7,6 +7,10 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class CoordinatorDashboardRequest extends FormRequest
 {
+    public const REGEX_CEDULA = '/^[0-9]+$/';
+    public const REGEX_SOLO_LETRAS = '/^[\pL\s]+$/u';
+    public const REGEX_CLAVE = '/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[#$\/&+\/])[A-Za-z\d#$\/&+\/]{8,16}$/';
+
     public function authorize(): bool
     {
         return $this->user() !== null;
@@ -47,17 +51,11 @@ class CoordinatorDashboardRequest extends FormRequest
             'career_id' => ['nullable', 'integer', 'min:1'],
             'period_id' => ['nullable', 'integer', 'min:1'],
             'search'    => ['nullable', 'string', 'max:100'],
-            'cedula'    => ['nullable', 'regex:/^[0-9]+$/', 'max:15'],
-            'nombres'   => ['nullable', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/u', 'max:80'],
-            'apellidos' => ['nullable', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/u', 'max:80'],
+            'cedula'    => ['nullable', 'regex:' . self::REGEX_CEDULA, 'max:15'],
+            'nombres'   => ['nullable', 'regex:' . self::REGEX_SOLO_LETRAS, 'max:80'],
+            'apellidos' => ['nullable', 'regex:' . self::REGEX_SOLO_LETRAS, 'max:80'],
             'email'     => ['nullable', 'email', 'max:150'],
-            'password'  => [
-                'nullable',
-                'string',
-                'min:8',
-                'max:16',
-                'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[#$\/&+\/])[A-Za-z\d#$\/&+\/]{8,16}$/',
-            ],
+            'password'  => ['nullable', 'string', 'min:8', 'max:16', 'regex:' . self::REGEX_CLAVE],
         ];
     }
 

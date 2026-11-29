@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Director\AssignCoordinatorRequest;
 use App\Http\Requests\Director\DirectorDashboardRequest;
 use App\Services\Director\DirectorDashboardService;
+use App\Support\AuthMessages;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -17,9 +18,11 @@ class DirectorController extends Controller
     public function index(DirectorDashboardRequest $request): View
     {
         $userId = $this->dashboardService->resolveAuthenticatedUserId($request);
-        if ($userId === null || !$this->dashboardService->hasAuthorizedDirectorRole($userId)) {
-            abort(403);
-        }
+        abort_if(
+            $userId === null || !$this->dashboardService->hasAuthorizedDirectorRole($userId),
+            403,
+            AuthMessages::unauthorizedDashboard()
+        );
 
         $data = $this->dashboardService->getDashboardData($userId, $request->validated());
 
@@ -29,9 +32,11 @@ class DirectorController extends Controller
     public function assignCoordinator(AssignCoordinatorRequest $request): RedirectResponse
     {
         $userId = $this->dashboardService->resolveAuthenticatedUserId($request);
-        if ($userId === null || !$this->dashboardService->hasAuthorizedDirectorRole($userId)) {
-            abort(403);
-        }
+        abort_if(
+            $userId === null || !$this->dashboardService->hasAuthorizedDirectorRole($userId),
+            403,
+            AuthMessages::unauthorizedDashboard()
+        );
 
         $validated = $request->validated();
         $result = $this->dashboardService->assignCoordinator(

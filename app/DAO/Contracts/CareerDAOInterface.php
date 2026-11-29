@@ -13,4 +13,6 @@ interface CareerDAOInterface {
     public function coordinatorOf(int $careerId): ?int;
     public function assignCoordinator(int $careerId, int $coordinatorId): bool;
     public function statisticsByCareer(int $careerId): array;
+    public function findIdByCodeOrName(string $codeOrName): ?int;
+    public function firstId(): ?int;
 }

@@ -2,78 +2,68 @@
 
 namespace App\Http\Controllers;
 
-use App\DAO\AcademicPeriodDAO;
-use App\DAO\AttendanceDAO;
-use App\DAO\AuditLogDAO;
-use App\DAO\CareerDAO;
-use App\DAO\RoleDAO;
-use App\DAO\SectionDAO;
-use App\DAO\SectionEnrollmentDAO;
+use App\DAO\Contracts\AcademicPeriodDAOInterface;
+use App\DAO\Contracts\AttendanceDAOInterface;
+use App\DAO\Contracts\AuditLogDAOInterface;
+use App\DAO\Contracts\CareerDAOInterface;
+use App\DAO\Contracts\ProfileDAOInterface;
+use App\DAO\Contracts\RoleDAOInterface;
+use App\DAO\Contracts\SectionDAOInterface;
+use App\DAO\Contracts\SectionEnrollmentDAOInterface;
 use App\Http\Requests\Coordinator\CoordinatorDashboardRequest;
+use App\Support\AuthMessages;
 use App\Support\Sanitizer;
 use Illuminate\View\View;
 
 class CoordinatorController extends Controller
 {
     public function __construct(
-        private readonly AcademicPeriodDAO $academicPeriodDAO,
-        private readonly CareerDAO $careerDAO,
-        private readonly SectionDAO $sectionDAO,
-        private readonly SectionEnrollmentDAO $sectionEnrollmentDAO,
-        private readonly AttendanceDAO $attendanceDAO,
-        private readonly RoleDAO $roleDAO,
-        private readonly AuditLogDAO $auditLogDAO
+        private readonly AcademicPeriodDAOInterface $academicPeriodDAO,
+        private readonly CareerDAOInterface $careerDAO,
+        private readonly SectionDAOInterface $sectionDAO,
+        private readonly SectionEnrollmentDAOInterface $sectionEnrollmentDAO,
+        private readonly AttendanceDAOInterface $attendanceDAO,
+        private readonly RoleDAOInterface $roleDAO,
+        private readonly AuditLogDAOInterface $auditLogDAO,
+        private readonly ProfileDAOInterface $profileDAO,
     ) {}
 
     public function index(CoordinatorDashboardRequest $request): View
     {
         $user = $request->user();
-        abort_if($user === null, 403, 'Acceso no autorizado.');
+        abort_if($user === null, 403, AuthMessages::unauthenticated());
 
         $validated = $request->validated();
 
-        // Verificar rol activo mediante 
-        $activeRoles = $this->roleDAO->activeRolesForUser((int) $user->id);
-        $roleNames = $activeRoles->pluck('role_name')->all();
+        // 1) Exigir que el rol principal activo sea Academic Coordinator
+        $primaryRole = $this->roleDAO->primaryRoleName((int) $user->id);
+        abort_if(
+            $primaryRole !== 'Academic Coordinator',
+            403,
+            AuthMessages::unauthorizedDashboard()
+        );
 
-        $isSuperAdmin = in_array('Super Administrator', $roleNames, true);
-        $isCoordinator = in_array('Academic Coordinator', $roleNames, true);
-
-        abort_if(!$isCoordinator && !$isSuperAdmin, 403, 'No posee permisos de Coordinación Académica.');
-
-        // Resolver carrera asignada estrictamente al coordinador autenticado 
+        // 2) Resolver exclusivamente la carrera donde este usuario es coordinador
         $allCareers = $this->careerDAO->all();
         $assignedCareer = $allCareers->first(function ($career) use ($user) {
             return $this->careerDAO->coordinatorOf((int) $career->id) === (int) $user->id;
         });
 
-        // Si pasa career_id por parámetro, solo permitir si es su propia carrera 
-        if (isset($validated['career_id'])) {
-            $requestedCareerId = (int) $validated['career_id'];
-            if (!$isSuperAdmin) {
-                abort_if(
-                    $assignedCareer === null || (int) $assignedCareer->id !== $requestedCareerId,
-                    403,
-                    'No tiene autorización para consultar datos de otra carrera.'
-                );
-            }
-            $assignedCareer = $this->careerDAO->findById($requestedCareerId);
-        } elseif ($assignedCareer === null && $isSuperAdmin) {
-            $assignedCareer = $allCareers->first();
-        }
+        abort_if($assignedCareer === null, 403, AuthMessages::noAssignedCareer());
 
-        abort_if($assignedCareer === null, 403, 'No tiene una carrera asignada en el sistema.');
+        if (isset($validated['career_id']) && (int) $validated['career_id'] !== (int) $assignedCareer->id) {
+            abort(403, AuthMessages::unauthorizedCareer());
+        }
 
         $careerId = (int) $assignedCareer->id;
 
-        //  Período académico activo o solicitado 
+        // 3) Período académico activo o solicitado
         $activePeriod = isset($validated['period_id'])
             ? $this->academicPeriodDAO->findById((int) $validated['period_id'])
             : $this->academicPeriodDAO->active();
 
-        // Métricas y listados exclusivos de su carrera 
+        // 4) Métricas y listados exclusivos de su carrera
         $careerStats = $this->careerDAO->statisticsByCareer($careerId);
-
         $activeSectionsCount = $activePeriod
             ? $this->sectionDAO->activeSectionsCountByCareer($careerId, (int) $activePeriod->id)
             : (int) ($careerStats['sections'] ?? 0);
@@ -84,7 +74,7 @@ class CoordinatorController extends Controller
 
         $pendingEnrollments = $this->sectionEnrollmentDAO->pendingEnrollmentsByCareer($careerId);
 
-        // Porcentaje de asistencia de la carrera del coordinador en el período
+        // 5) Porcentaje de asistencia de su carrera en el período
         $careerAttendanceRate = 0.0;
         if ($activePeriod) {
             $facultyStats = $this->attendanceDAO->statisticsByFaculty((int) $activePeriod->id);
@@ -96,8 +86,8 @@ class CoordinatorController extends Controller
             }
         }
 
-        //  Preparar datos sanitizados del banner de sesión
-       $profile = $user->profile ?? \App\Models\Profile::find($user->profile_id ?? null);
+        // 6) Datos del banner del propio usuario autenticado
+        $profile = $user->profile ?? $this->profileDAO->findById((int) ($user->profile_id ?? 0));
         $rawFullName = trim(implode(' ', array_filter([
             $profile->first_name ?? null,
             $profile->middle_name ?? null,
@@ -105,20 +95,27 @@ class CoordinatorController extends Controller
             $profile->second_last_name ?? null,
         ])));
 
-        $safeName = Sanitizer::clean($rawFullName !== '' ? $rawFullName : ($user->username ?? 'Coordinador Académico')) ?? 'Coordinador Académico';
+        $safeName = Sanitizer::clean(
+            $rawFullName !== '' ? $rawFullName : ($user->username ?? 'Coordinador Académico')
+        ) ?? 'Coordinador Académico';
 
         $idType = ($profile && strtoupper((string) ($profile->id_type ?? 'V')) === 'E') ? 'E' : 'V';
-        $idNumber = $profile ? (Sanitizer::cedula((string) ($profile->id_number ?? '')) ?? '00000000') : '00000000';
+        $idNumber = $profile
+            ? (Sanitizer::cedula((string) ($profile->id_number ?? '')) ?? '00000000')
+            : '00000000';
 
-        $coordinatorRole = $activeRoles->firstWhere('role_name', 'Academic Coordinator') ?? $activeRoles->first();
-        $credentialCode = Sanitizer::clean((string) ($coordinatorRole->credential_number ?? $assignedCareer->career_code ?? ('COORD-' . $user->id)));
+        $activeRoles = $this->roleDAO->activeRolesForUser((int) $user->id);
+        $coordinatorRole = $activeRoles->firstWhere('role_name', 'Academic Coordinator');
+        $credentialCode = Sanitizer::clean(
+            (string) ($coordinatorRole->credential_number ?? $assignedCareer->career_code ?? ('COORD-' . $user->id))
+        );
 
         $bannerData = [
             'nombre'       => $safeName,
             'cedula'       => $idType . '-' . $idNumber,
             'departamento' => 'Coordinación de ' . (Sanitizer::clean((string) $assignedCareer->career_name) ?? 'Carrera'),
             'subtitulo'    => $activePeriod
-                ? 'Período Académico · ' . (Sanitizer::clean((string) ($activePeriod->period_name ?? $activePeriod->period_code ?? $activePeriod->id)))
+                ? 'Período Académico · ' . (Sanitizer::clean((string) ($activePeriod->period_name ?? $activePeriod->id)))
                 : 'Decanato Académico',
             'matricula'    => $credentialCode ?? ('COORD-' . $user->id),
         ];
@@ -131,7 +128,6 @@ class CoordinatorController extends Controller
             'pending_count'   => $pendingEnrollments->count(),
         ];
 
-        // Registrar acceso en auditoría vía AuditLogDAO
         $this->auditLogDAO->log(
             (int) $user->id,
             'coordinator.dashboard.view',
