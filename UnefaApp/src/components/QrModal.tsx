@@ -1,3 +1,4 @@
+/** Modal de prueba que solicita permiso de cámara para escanear QR sin activar la cámara real. */
 import React from 'react';
 import { View, Text, Modal, Pressable } from 'react-native';
 import { UnefaColors } from '@/constants/theme';

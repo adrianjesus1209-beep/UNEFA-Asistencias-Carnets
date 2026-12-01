@@ -1,3 +1,4 @@
+/** Shell del panel: alterna vistas y tab bar inferior por rol, fijo desde login o con selector en modo evaluación. */
 import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';

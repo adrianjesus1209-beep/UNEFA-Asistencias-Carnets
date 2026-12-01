@@ -1,3 +1,4 @@
+/** Versión web: anima logo y glow con keyframes y deja AnimatedSplashOverlay sin render (null). */
 import { Image } from 'expo-image';
 import { View } from 'react-native';
 import Animated, { Keyframe, Easing } from 'react-native-reanimated';

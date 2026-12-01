@@ -1,3 +1,4 @@
+/** Redirección inicial de la app hacia /landing al entrar por la raíz. */
 import { Redirect } from 'expo-router';
 
 /**

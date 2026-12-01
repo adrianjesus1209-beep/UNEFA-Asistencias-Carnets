@@ -1,3 +1,4 @@
+/** Raíz Expo Router: providers de SafeArea y tema, splash screen y Stack de pantallas con transición fade. */
 import '@/global.css';
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';

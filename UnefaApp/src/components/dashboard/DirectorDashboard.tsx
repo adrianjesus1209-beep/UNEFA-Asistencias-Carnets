@@ -1,3 +1,4 @@
+/** Panel directivo: métricas del núcleo, asistencia por facultad con barras y acciones estratégicas. */
 import React from 'react';
 import { View, Text } from 'react-native';
 import { Building2, QrCode, Users, ShieldCheck } from 'lucide-react-native';

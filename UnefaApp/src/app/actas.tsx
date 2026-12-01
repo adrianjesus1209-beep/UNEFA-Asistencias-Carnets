@@ -1,3 +1,4 @@
+/** Pantalla de actas: selector de materia, resumen de asistencia y listado solo lectura con FAB que abre el modal QR. */
 import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';

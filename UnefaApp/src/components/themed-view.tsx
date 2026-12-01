@@ -1,3 +1,4 @@
+/** Contenedor View con backgroundColor según la clave del tema claro. */
 import { View, type ViewProps } from 'react-native';
 
 import { ThemeColor } from '@/constants/theme';

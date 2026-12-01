@@ -1,3 +1,4 @@
+/** Franja azul superior que marca la propuesta móvil en preview y muestra el nombre de la vista. */
 import React from 'react';
 import { View, Text } from 'react-native';
 

@@ -1,3 +1,4 @@
+/** Gráfico de barras sin dependencias: guías 0-100%, valor encima de cada barra y código de sección debajo. */
 import React from 'react';
 import { View, Text } from 'react-native';
 import { SupervisionSectionValue } from '@/constants/coordinator';

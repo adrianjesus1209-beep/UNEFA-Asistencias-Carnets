@@ -1,3 +1,4 @@
+/** Tab bar del estudiante: Inicio, Carnet, Asistencia con pill dorado destacado y Perfil. */
 import React from 'react';
 import { View, Text, Pressable, Platform, StyleSheet } from 'react-native';
 import { Home, IdCard, ListChecks, User } from 'lucide-react-native';

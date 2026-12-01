@@ -1,3 +1,4 @@
+/** Métricas de supervisión del coordinador y generación de la serie por sección de estudiantes, docentes y actas. */
 import { COURSES, getCourseStats } from '@/constants/attendance';
 
 /** Indicadores disponibles en el panel de supervisión del coordinador. */

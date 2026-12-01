@@ -1,3 +1,4 @@
+/** Tipo EntityRole, interfaz RoleConfig y datos de perfil, insignias y colores de los cuatro roles. */
 import { UnefaColors } from '@/constants/theme';
 
 export type EntityRole = 'estudiante' | 'profesor' | 'coordinador' | 'director';

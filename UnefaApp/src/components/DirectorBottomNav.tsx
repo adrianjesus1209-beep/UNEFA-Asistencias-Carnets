@@ -1,3 +1,4 @@
+/** Tab bar del director: Inicio, Sedes con pill navy, Auditoría y Perfil. */
 import React from 'react';
 import { View, Text, Pressable, Platform, StyleSheet } from 'react-native';
 import { Home, Building2, ShieldCheck, User } from 'lucide-react-native';

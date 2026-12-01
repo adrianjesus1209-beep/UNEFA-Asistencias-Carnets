@@ -1,3 +1,4 @@
+/** Chips para cambiar el rol activo cuando no viene parámetro desde el login (modo evaluación). */
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Sparkles } from 'lucide-react-native';

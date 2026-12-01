@@ -1,3 +1,4 @@
+/** Acordeón con chevron que rota y contenido que aparece con FadeIn de Reanimated. */
 import { SymbolView } from 'expo-symbols';
 import { PropsWithChildren, useState } from 'react';
 import { Pressable } from 'react-native';

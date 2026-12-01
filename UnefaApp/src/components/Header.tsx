@@ -1,3 +1,4 @@
+/** Cabecera con logo UNEFA, subtítulo de pantalla, botón de volver y hamburguesa opcional de menú. */
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Image } from 'expo-image';

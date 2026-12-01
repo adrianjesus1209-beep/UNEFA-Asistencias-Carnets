@@ -1,3 +1,4 @@
+/** Inicio del estudiante: carnet digital con QR, métricas, asignaturas inscritas y trámites disponibles. */
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { User, QrCode, CheckCircle2, Clock, ChevronRight } from 'lucide-react-native';

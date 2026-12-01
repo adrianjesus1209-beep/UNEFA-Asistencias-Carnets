@@ -1,3 +1,4 @@
+/** Gestión académica: alta de profesor con formulario validado y listado de registrados en la sesión. */
 import React, { useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView } from 'react-native';
 import { UserPlus, BookOpen, Layers, CheckCircle2, AlertCircle, Eye, EyeOff } from 'lucide-react-native';

@@ -1,3 +1,4 @@
+/** Carga de foto de carnet: marco 3:4 con guía de tercios, rotación, reset y fuentes de captura simuladas. */
 import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import {

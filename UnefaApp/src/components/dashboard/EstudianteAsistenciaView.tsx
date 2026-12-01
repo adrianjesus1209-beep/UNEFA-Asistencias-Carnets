@@ -1,3 +1,4 @@
+/** Registro de asistencias del estudiante: métricas, justificativo digital y avance por cátedra con mínimo 75%. */
 import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import {

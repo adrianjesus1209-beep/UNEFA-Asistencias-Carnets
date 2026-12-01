@@ -1,3 +1,4 @@
+/** Perfil de usuario: datos de identificación derivados del rol y formulario de cambio de contraseña con logout. */
 import React, { useState } from 'react';
 import { View, Text, TextInput, Pressable } from 'react-native';
 import {

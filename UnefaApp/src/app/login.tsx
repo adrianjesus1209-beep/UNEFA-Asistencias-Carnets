@@ -1,3 +1,4 @@
+/** Formulario de acceso con selector estudiante/personal, cédula y contraseña, validación simulada y accesos de prueba por rol. */
 import React, { useState } from 'react';
 import {
   View,

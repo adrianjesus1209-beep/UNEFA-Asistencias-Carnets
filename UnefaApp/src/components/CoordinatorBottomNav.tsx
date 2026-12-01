@@ -1,3 +1,4 @@
+/** Tab bar del coordinador: Reportes con pill ámbar, Gestión y Perfil. */
 import React from 'react';
 import { View, Text, Pressable, Platform, StyleSheet } from 'react-native';
 import { ClipboardCheck, Users, User } from 'lucide-react-native';

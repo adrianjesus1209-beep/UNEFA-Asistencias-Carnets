@@ -1,3 +1,4 @@
+/** Banner de sesión activa con icono, identidad y matrícula del rol más botón de cerrar sesión. */
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import {

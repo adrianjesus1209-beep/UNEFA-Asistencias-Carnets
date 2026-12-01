@@ -1,3 +1,4 @@
+/** Menú lateral animado con enlaces a secciones de la landing y accesos a registro y portal. */
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View,

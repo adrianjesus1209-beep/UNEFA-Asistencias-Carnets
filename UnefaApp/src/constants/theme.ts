@@ -1,3 +1,4 @@
+/** Paleta UnefaColors, colores semánticos de tema claro, fuentes por plataforma, espaciados y anchos máximos. */
 import { Platform } from 'react-native';
 
 export const UnefaColors = {

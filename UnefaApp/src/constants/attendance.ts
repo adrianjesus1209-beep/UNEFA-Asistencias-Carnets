@@ -1,3 +1,4 @@
+/** Tipos y datos de cursos y estudiantes con estado de asistencia más la función getCourseStats. */
 export type AttendanceStatus = 'asistente' | 'inasistente';
 
 export interface Student {

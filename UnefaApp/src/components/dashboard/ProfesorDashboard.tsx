@@ -1,3 +1,4 @@
+/** Panel docente: métricas globales calculadas de COURSES y secciones con acceso a la planilla en /actas. */
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';

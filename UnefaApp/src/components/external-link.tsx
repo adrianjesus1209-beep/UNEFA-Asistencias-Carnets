@@ -1,3 +1,4 @@
+/** Enlace externo que en nativo abre el navegador in-app con openBrowserAsync y en web usa target _blank. */
 import { Href, Link } from 'expo-router';
 import { openBrowserAsync, WebBrowserPresentationStyle } from 'expo-web-browser';
 import { type ComponentProps } from 'react';

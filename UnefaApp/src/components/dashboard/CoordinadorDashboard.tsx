@@ -1,3 +1,4 @@
+/** Panel del coordinador: métricas de carrera y gráfico de supervisión con métrica seleccionable por sección. */
 import React, { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { UnefaColors } from '@/constants/theme';

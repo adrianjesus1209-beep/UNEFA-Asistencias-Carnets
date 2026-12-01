@@ -1,3 +1,4 @@
+/** Tab bar del docente: Clase activa con pill teal, Actas y Perfil. */
 import React from 'react';
 import { View, Text, Pressable, Platform, StyleSheet } from 'react-native';
 import { Radio, FileText, User } from 'lucide-react-native';
