@@ -142,7 +142,6 @@ export default function DashboardScreen() {
       {activeRole === 'profesor' && (
         <TeacherBottomNav
           activeTab={activeTab as any}
-          onPressInicio={() => setActiveTab('inicio')}
           onPressClase={() => setActiveTab('clase')}
           onPressActas={() => router.push('/actas')}
           onPressPerfil={() => setActiveTab('perfil')}
@@ -151,7 +150,6 @@ export default function DashboardScreen() {
       {activeRole === 'coordinador' && (
         <CoordinatorBottomNav
           activeTab={activeTab as any}
-          onPressInicio={() => setActiveTab('inicio')}
           onPressCatedras={() => setActiveTab('catedras')}
           onPressGestion={() => setActiveTab('gestion')}
           onPressPerfil={() => setActiveTab('perfil')}
@@ -160,7 +158,6 @@ export default function DashboardScreen() {
       {activeRole === 'director' && (
         <DirectorBottomNav
           activeTab={activeTab as any}
-          onPressInicio={() => setActiveTab('inicio')}
           onPressSedes={() => setActiveTab('sedes')}
           onPressAuditoria={() => setActiveTab('auditoria')}
           onPressPerfil={() => setActiveTab('perfil')}

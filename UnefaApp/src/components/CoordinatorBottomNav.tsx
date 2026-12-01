@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, Pressable, Platform, StyleSheet } from 'react-native';
-import { Home, ClipboardCheck, Users, User } from 'lucide-react-native';
+import { ClipboardCheck, Users, User } from 'lucide-react-native';
 
 export type CoordinatorTab = 'inicio' | 'catedras' | 'gestion' | 'perfil';
 
@@ -16,7 +16,6 @@ const AMBER = '#b45309';
 
 export function CoordinatorBottomNav({
   activeTab = 'inicio',
-  onPressInicio,
   onPressCatedras,
   onPressGestion,
   onPressPerfil,
@@ -31,16 +30,6 @@ export function CoordinatorBottomNav({
         styles.bar,
         Platform.OS === 'ios' ? styles.iosPadding : styles.androidPadding,
       ]}>
-      {/* Inicio */}
-      <Pressable
-        style={styles.tab}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: isActive('inicio') }}
-        accessibilityLabel="Inicio"
-        onPress={onPressInicio}>
-        <Home size={20} color={color('inicio')} strokeWidth={stroke('inicio')} />
-        <Text style={[styles.label, isActive('inicio') && styles.labelActive]}>Inicio</Text>
-      </Pressable>
 
       {/* Cátedras — acción primaria con pill ámbar */}
       <Pressable
@@ -57,7 +46,7 @@ export function CoordinatorBottomNav({
           />
         </View>
         <Text style={[styles.label, styles.labelHighlight, isActive('catedras') && styles.labelHighlightActive]}>
-          Cátedras
+          Reportes
         </Text>
       </Pressable>
 
