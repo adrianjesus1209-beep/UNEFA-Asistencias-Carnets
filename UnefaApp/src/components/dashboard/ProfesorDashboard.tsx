@@ -1,16 +1,9 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Award, Users, Calendar } from 'lucide-react-native';
 import { UnefaColors } from '@/constants/theme';
 import { COURSES, getCourseStats } from '@/constants/attendance';
 import { MetricsGrid } from './MetricsGrid';
-
-const ACTIONS = [
-  { icon: <Award size={20} color="#0d9488" />, title: 'Cargar Calificaciones 1er Corte', sub: 'Plazo de consignación abierto hasta la semana 6' },
-  { icon: <Users size={20} color={UnefaColors.blue} />, title: 'Reportar Inasistencias Críticas', sub: 'Notificación preventiva a la Coordinación de Carrera' },
-  { icon: <Calendar size={20} color={UnefaColors.goldDark} />, title: 'Planificación Semestral Consolidada', sub: 'Cronograma de evaluaciones, talleres y defensas' },
-];
 
 export function ProfesorDashboard() {
   const router = useRouter();
@@ -85,27 +78,6 @@ export function ProfesorDashboard() {
             </View>
           );
         })}
-      </View>
-
-      {/* Herramientas */}
-      <View className="bg-white rounded-[18px] p-4 border border-slate-200">
-        <Text className="text-[10px] font-black tracking-widest uppercase mb-0.5"
-          style={{ color: UnefaColors.blue }}>
-          GESTIÓN ACADÉMICA DOCENTE
-        </Text>
-        <Text className="text-base font-black text-slate-900 mb-2.5">Operaciones de cátedra</Text>
-        <View className="gap-2.5 mt-2.5">
-          {ACTIONS.map((action, idx) => (
-            <View key={idx}
-              className="flex-row items-center gap-3 bg-slate-50 rounded-xl p-3 border border-slate-200">
-              {action.icon}
-              <View className="flex-1">
-                <Text className="text-[13px] font-black text-slate-900">{action.title}</Text>
-                <Text className="text-[11px] text-slate-400">{action.sub}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
       </View>
     </View>
   );
