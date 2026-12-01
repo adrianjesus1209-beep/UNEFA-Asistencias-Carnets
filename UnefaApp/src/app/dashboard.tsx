@@ -15,6 +15,7 @@ import { SessionBanner } from '@/components/dashboard/SessionBanner';
 import { EstudianteDashboard } from '@/components/dashboard/EstudianteDashboard';
 import { ProfesorDashboard } from '@/components/dashboard/ProfesorDashboard';
 import { CoordinadorDashboard } from '@/components/dashboard/CoordinadorDashboard';
+import { CoordinadorGestionView } from '@/components/dashboard/CoordinadorGestionView';
 import { DirectorDashboard } from '@/components/dashboard/DirectorDashboard';
 import { CarnetFotoView } from '@/components/dashboard/CarnetFotoView';
 import { PerfilView } from '@/components/dashboard/PerfilView';
@@ -51,6 +52,7 @@ export default function DashboardScreen() {
   const getHeaderSubtitle = () => {
     if (activeTab === 'carnet') return `Mi Carnet · ${currentRole.title}`;
     if (activeTab === 'perfil') return `Mi Perfil · ${currentRole.title}`;
+    if (activeTab === 'gestion') return `Gestión Académica · ${currentRole.title}`;
     if (activeTab === 'asistencia') return `Asistencias · ${currentRole.title}`;
     if (activeTab === 'clase') return `Clase Activa · ${currentRole.title}`;
     return `Panel ${currentRole.title}`;
@@ -75,6 +77,11 @@ export default function DashboardScreen() {
     // Vista dedicada de Asistencias para Estudiante
     if (activeRole === 'estudiante' && activeTab === 'asistencia') {
       return <EstudianteAsistenciaView config={currentRole} />;
+    }
+
+    // Vista de Gestión Académica para el coordinador (tab "Gestión")
+    if (activeRole === 'coordinador' && activeTab === 'gestion') {
+      return <CoordinadorGestionView />;
     }
 
     // Vista de Inicio según el rol activo
