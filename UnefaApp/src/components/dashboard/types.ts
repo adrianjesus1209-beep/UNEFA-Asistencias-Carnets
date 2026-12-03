@@ -1,4 +1,6 @@
+// src/components/dashboard/types.ts
 import { UnefaColors } from '@/constants/theme';
+import { RealUser } from '@/services/user';
 
 export type EntityRole = 'estudiante' | 'profesor' | 'coordinador' | 'director';
 
@@ -20,53 +22,93 @@ export const ROLES_DATA: Record<EntityRole, RoleConfig> = {
   estudiante: {
     id: 'estudiante',
     title: 'Estudiante',
-    badge: 'ESTUDIANTE REGULAR',
+    badge: 'ESTUDIANTE',
     badgeColor: UnefaColors.blue,
     badgeBg: 'rgba(4, 15, 217, 0.08)',
-    name: 'Carlos Manuel Mendoza Rojas',
-    cedula: 'V-28.123.456',
-    department: 'Ingeniería de Sistemas · 7mo Semestre',
-    subtitle: 'Matrícula 2026-I · Modalidad Diurna',
-    matricula: 'UNEFA-2022-04921',
+    name: '',
+    cedula: '',
+    department: '',
+    subtitle: '',
+    matricula: '',
     accentColor: UnefaColors.blue,
   },
   profesor: {
     id: 'profesor',
     title: 'Profesor',
-    badge: 'DOCENTE ORDINARIO',
+    badge: 'DOCENTE',
     badgeColor: '#0d9488',
     badgeBg: 'rgba(13, 148, 136, 0.1)',
-    name: 'Prof. Ing. Elena Rivas Méndez',
-    cedula: 'V-14.567.890',
-    department: 'Dpto. de Informática y Telecomunicaciones',
-    subtitle: 'Tiempo Completo (T.V.)',
-    matricula: 'DOC-UNEFA-8812',
+    name: '',
+    cedula: '',
+    department: '',
+    subtitle: '',
+    matricula: '',
     accentColor: '#0d9488',
   },
   coordinador: {
     id: 'coordinador',
     title: 'Coordinador',
-    badge: 'COORDINACIÓN DE CARRERA',
+    badge: 'COORDINACIÓN',
     badgeColor: '#b45309',
     badgeBg: 'rgba(180, 83, 9, 0.1)',
-    name: 'Dr. Marcos Peña Colmenares',
-    cedula: 'V-11.234.567',
-    department: 'Coordinación de Ing. Sistemas y Telemática',
-    subtitle: 'Decanato Académico · Núcleo Caracas',
-    matricula: 'COORD-SIS-2026',
+    name: '',
+    cedula: '',
+    department: '',
+    subtitle: '',
+    matricula: '',
     accentColor: '#b45309',
   },
   director: {
     id: 'director',
     title: 'Director',
-    badge: 'DIRECCIÓN GENERAL DE NÚCLEO',
+    badge: 'DIRECCIÓN',
     badgeColor: UnefaColors.navy,
     badgeBg: 'rgba(6, 21, 42, 0.12)',
-    name: 'Cnel. Roberto Silva Pacheco',
-    cedula: 'V-09.876.543',
-    department: 'Dirección General de Núcleo · Decanato Militar',
-    subtitle: 'Comando y Gestión Académica Institucional',
-    matricula: 'DIR-UNEFA-001',
+    name: '',
+    cedula: '',
+    department: '',
+    subtitle: '',
+    matricula: '',
     accentColor: UnefaColors.navy,
   },
 };
+
+export function buildRealRoleConfig(role: EntityRole, user: RealUser | null): RoleConfig {
+  const base = ROLES_DATA[role];
+  if (!user || !user.profile) {
+    return base;
+  }
+
+  const profile = user.profile;
+  const fullName = [
+    profile.first_name,
+    profile.middle_name,
+    profile.last_name,
+    profile.second_last_name,
+  ]
+    .filter(Boolean)
+    .join(' ') || user.username;
+
+  const cedula = profile.id_number
+    ? `${profile.id_type || 'V'}-${profile.id_number}`
+    : '';
+
+  const careerName = profile.career?.career_name || '';
+  const semester = profile.current_semester ? ` · ${profile.current_semester}º Semestre` : '';
+  const department = role === 'estudiante'
+    ? `${careerName}${semester}`.trim()
+    : (profile.job_title || careerName);
+
+  const activeRoleObj = Array.isArray(user.roles)
+    ? user.roles.find((r) => r.pivot?.is_active === 1) ?? user.roles[0]
+    : undefined;
+
+  return {
+    ...base,
+    name: fullName,
+    cedula,
+    department,
+    subtitle: user.email || '',
+    matricula: activeRoleObj?.pivot?.credential_number || user.username || '',
+  };
+}

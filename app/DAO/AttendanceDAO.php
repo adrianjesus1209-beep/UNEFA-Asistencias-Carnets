@@ -66,6 +66,16 @@ class AttendanceDAO implements AttendanceDAOInterface {
             ->limit($limit)
             ->get();
     }
+    public function historyByStudentAndSection(int $studentId, int $sectionId): Collection
+{
+    return Attendance::with(['session'])
+        ->where('student_id', $studentId)
+        ->whereHas('session', function ($query) use ($sectionId) {
+            $query->where('section_id', $sectionId);
+        })
+        ->orderByDesc('recorded_at')
+        ->get();
+}
 
     // estadisticas por seccion //
     public function statisticsBySection(int $sectionId): array {

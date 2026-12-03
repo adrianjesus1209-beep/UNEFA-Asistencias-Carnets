@@ -1,14 +1,14 @@
 import React from 'react';
 import { View, Text, Pressable, Platform, StyleSheet } from 'react-native';
-import { Home, Building2, ShieldCheck, User } from 'lucide-react-native';
+import { Home, ClipboardPlus, ShieldCheck, User } from 'lucide-react-native';
 import { UnefaColors } from '@/constants/theme';
 
-export type DirectorTab = 'inicio' | 'sedes' | 'auditoria' | 'perfil';
+export type DirectorTab = 'inicio' | 'registrar' | 'auditoria' | 'perfil';
 
 interface DirectorBottomNavProps {
   activeTab?: DirectorTab;
   onPressInicio?: () => void;
-  onPressSedes?: () => void;
+  onPressRegistrar?: () => void;
   onPressAuditoria?: () => void;
   onPressPerfil?: () => void;
 }
@@ -18,7 +18,7 @@ const NAVY = UnefaColors.navy;
 export function DirectorBottomNav({
   activeTab = 'inicio',
   onPressInicio,
-  onPressSedes,
+  onPressRegistrar,
   onPressAuditoria,
   onPressPerfil,
 }: DirectorBottomNavProps) {
@@ -43,22 +43,22 @@ export function DirectorBottomNav({
         <Text style={[styles.label, isActive('inicio') && styles.labelActive]}>Inicio</Text>
       </Pressable>
 
-      {/* Sedes — acción primaria con pill azul oscuro */}
+      {/* Registrar — acción primaria con pill azul oscuro */}
       <Pressable
         style={styles.tab}
         accessibilityRole="tab"
-        accessibilityState={{ selected: isActive('sedes') }}
-        accessibilityLabel="Supervisión de sedes"
-        onPress={onPressSedes}>
-        <View style={[styles.pill, isActive('sedes') && styles.pillActive]}>
-          <Building2
+        accessibilityState={{ selected: isActive('registrar') }}
+        accessibilityLabel="Registrar coordinador y carreras"
+        onPress={onPressRegistrar}>
+        <View style={[styles.pill, isActive('registrar') && styles.pillActive]}>
+          <ClipboardPlus
             size={18}
-            color={isActive('sedes') ? '#ffffff' : NAVY}
+            color={isActive('registrar') ? '#ffffff' : NAVY}
             strokeWidth={2.5}
           />
         </View>
-        <Text style={[styles.label, styles.labelHighlight, isActive('sedes') && styles.labelHighlightActive]}>
-          Sedes
+        <Text style={[styles.label, styles.labelHighlight, isActive('registrar') && styles.labelHighlightActive]}>
+          Registrar
         </Text>
       </Pressable>
 

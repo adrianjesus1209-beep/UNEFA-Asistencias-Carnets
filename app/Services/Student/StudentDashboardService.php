@@ -7,10 +7,13 @@ use App\DAO\Contracts\AttendanceDAOInterface;
 use App\DAO\Contracts\SectionEnrollmentDAOInterface;
 use App\DAO\Contracts\UserAccountDAOInterface;
 use App\Models\Attendance;
+use App\Models\Section;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
  * Servicio del modulo Estudiante.
@@ -31,6 +34,11 @@ class StudentDashboardService
 
     public function resolveAuthenticatedStudentId(Request $request): ?int
     {
+        $sanctumUserId = $request->user()?->id;
+        if (is_numeric($sanctumUserId) && (int) $sanctumUserId > 0) {
+            return (int) $sanctumUserId;
+        }
+
         $authId = Auth::id();
         if (is_numeric($authId) && (int) $authId > 0) {
             return (int) $authId;
@@ -118,6 +126,13 @@ class StudentDashboardService
         $sessionCounts = $this->userAccountDAO->sessionCountsBySections($sectionIds);
         $attendedCounts = $this->userAccountDAO->attendedCountsByStudentAndSections($studentId, $sectionIds);
 
+        $sectionsById = $sectionIds !== []
+            ? Section::query()
+                ->whereIn('id', $sectionIds)
+                ->get(['id', 'day_of_week', 'start_time', 'end_time', 'classroom'])
+                ->keyBy('id')
+            : collect();
+
         $totalSessionsAll = 0;
         $totalAttendedAll = 0;
         $grades = [];
@@ -129,6 +144,8 @@ class StudentDashboardService
             $teacherProfile = $section?->teacher?->profile;
 
             $sectionId = (int) $enrollment->section_id;
+            $dbSection = $sectionsById->get($sectionId);
+
             $totalSessions = (int) ($sessionCounts[$sectionId] ?? 0);
             $attendedSessions = min($totalSessions, (int) ($attendedCounts[$sectionId] ?? 0));
 
@@ -150,13 +167,32 @@ class StudentDashboardService
                 120
             );
 
+            $rawDay = (string) ($section?->day_of_week ?? $dbSection?->day_of_week ?? '');
+            $rawStart = (string) ($section?->start_time ?? $dbSection?->start_time ?? '');
+            $rawEnd = (string) ($section?->end_time ?? $dbSection?->end_time ?? '');
+            $classroom = (string) ($section?->classroom ?? $dbSection?->classroom ?? '');
+
+            $dayLabel = $this->translateDayOfWeek($rawDay);
+            $startShort = $this->formatTimeShort($rawStart);
+            $endShort = $this->formatTimeShort($rawEnd);
+
+            $timeRange = ($startShort !== '' && $endShort !== '')
+                ? $startShort . ' - ' . $endShort
+                : ($startShort ?: $endShort);
+
+            $scheduleText = trim(implode(' ', array_filter([$dayLabel, $timeRange])));
+
             $asignaturas[] = [
                 'section_id' => $sectionId,
                 'codigo' => StudentInputSanitizer::plainText((string) ($subject?->subject_code ?? ''), 20),
                 'nombre' => StudentInputSanitizer::plainText((string) ($subject?->subject_name ?? ''), 100),
                 'seccion' => StudentInputSanitizer::plainText((string) ($section?->section_name ?? ''), 30),
                 'profesor' => $teacherName,
-                'aula' => StudentInputSanitizer::plainText((string) ($section?->classroom ?? ''), 50),
+                'aula' => StudentInputSanitizer::plainText($classroom, 50),
+                'horario' => StudentInputSanitizer::plainText($scheduleText, 100),
+                'day_of_week' => StudentInputSanitizer::plainText($dayLabel, 30),
+                'start_time' => StudentInputSanitizer::plainText($startShort, 20),
+                'end_time' => StudentInputSanitizer::plainText($endShort, 20),
                 'porcentaje' => $percentage,
                 'asistidas' => $attendedSessions . '/' . $totalSessions . ' asistidas',
                 'barra' => $barra,
@@ -283,6 +319,81 @@ class StudentDashboardService
     }
 
     /**
+     * Construye el payload estructurado para el endpoint /api/v1/me de la app móvil.
+     *
+     * @return array<string, mixed>
+     */
+    public function getMobileMeData(int $studentId): array
+    {
+        $dashboard = $this->getDashboardData($studentId, []);
+
+        $enrollments = array_map(static function (array $item): array {
+            $parts = explode('/', (string) ($item['asistidas'] ?? '0/0'));
+            $attended = (int) ($parts[0] ?? 0);
+            $total = (int) preg_replace('/\D+/', '', (string) ($parts[1] ?? '0'));
+
+            return [
+                'section_id' => $item['section_id'] ?? null,
+                'subject_code' => $item['codigo'] ?? '',
+                'subject_name' => $item['nombre'] ?? '',
+                'section_name' => $item['seccion'] ?? '',
+                'teacher_name' => $item['profesor'] ?? '',
+                'classroom' => $item['aula'] ?? '',
+                'schedule' => $item['horario'] ?? '',
+                'day_of_week' => $item['day_of_week'] ?? '',
+                'start_time' => $item['start_time'] ?? '',
+                'end_time' => $item['end_time'] ?? '',
+                'attendance_percentage' => (float) ($item['porcentaje'] ?? 0),
+                'attended_sessions' => $attended,
+                'total_sessions' => $total,
+            ];
+        }, $dashboard['asignaturas'] ?? []);
+
+        return [
+            'enrollments' => $enrollments,
+            'gpa' => (float) ($dashboard['metricas']['promedio_general'] ?? 0),
+            'attendance_rate' => (float) ($dashboard['metricas']['asistencia_global'] ?? 0),
+            'active_period' => $dashboard['periodo'] ?? null,
+        ];
+    }
+
+    /**
+     * Guarda la fotografía del carnet del estudiante y actualiza profile_picture.
+     *
+     * @return array{path: string, url: string}
+     */
+    public function storeCarnetPhoto(int $studentId, UploadedFile $photo, int $rotation = 0): array
+    {
+        $account = $this->userAccountDAO->findStudentWithProfileAndCareer($studentId);
+        abort_if($account === null || $account->profile === null, 404, 'Perfil de estudiante no encontrado.');
+
+        $extension = strtolower($photo->getClientOriginalExtension() ?: $photo->extension() ?: 'jpg');
+        if (! in_array($extension, ['jpg', 'jpeg', 'png'], true)) {
+            $extension = 'jpg';
+        }
+
+        $fileName = 'carnet_' . $studentId . '_' . Str::uuid()->toString() . '.' . $extension;
+        $storedPath = $photo->storeAs('carnets/student_' . $studentId, $fileName, 'public');
+
+        if (! is_string($storedPath) || $storedPath === '') {
+            throw new RuntimeException('No se pudo almacenar el archivo de fotografía.');
+        }
+
+        $previousPath = (string) ($account->profile->profile_picture ?? '');
+        if ($previousPath !== '' && ! str_starts_with($previousPath, 'http')) {
+            Storage::disk('public')->delete($previousPath);
+        }
+
+        $account->profile->profile_picture = $storedPath;
+        $account->profile->save();
+
+        return [
+            'path' => $storedPath,
+            'url' => url(Storage::url($storedPath)),
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $validated
      */
     public function storeJustification(int $studentId, array $validated, UploadedFile $file): int
@@ -311,6 +422,34 @@ class StudentDashboardService
             'observations' => $observations,
             'uploaded_at' => now(),
         ]);
+    }
+
+    private function translateDayOfWeek(string $day): string
+    {
+        return match (strtolower(trim($day))) {
+            'monday', 'lunes' => 'Lunes',
+            'tuesday', 'martes' => 'Martes',
+            'wednesday', 'miércoles', 'miercoles' => 'Miércoles',
+            'thursday', 'jueves' => 'Jueves',
+            'friday', 'viernes' => 'Viernes',
+            'saturday', 'sábado', 'sabado' => 'Sábado',
+            'sunday', 'domingo' => 'Domingo',
+            default => trim($day),
+        };
+    }
+
+    private function formatTimeShort(string $time): string
+    {
+        $trimmed = trim($time);
+        if ($trimmed === '') {
+            return '';
+        }
+
+        if (preg_match('/^(\d{2}:\d{2})(?::\d{2})?$/', $trimmed, $matches)) {
+            return $matches[1];
+        }
+
+        return $trimmed;
     }
 
     /**
@@ -354,6 +493,103 @@ class StudentDashboardService
         }
 
         return ['bg-slate-500', 'text-slate-700', 'info'];
+    }
+
+    public function getSubjectAttendanceHistory(int $studentId, int $sectionId): array
+    {
+        $periodId = (int) ($this->academicPeriodDAO->active()?->id ?? 1);
+
+        $isEnrolled = $this->sectionEnrollmentDAO->enrolledSectionsWithSubjects($studentId, $periodId)
+            ->where('section_id', $sectionId)
+            ->isNotEmpty();
+
+        if (! $isEnrolled) {
+            abort(403, 'No tienes acceso a esta materia.');
+        }
+
+        $history = $this->attendanceDAO->historyByStudentAndSection($studentId, $sectionId);
+
+        return $history->map(function (Attendance $attendance) {
+            $session = $attendance->session;
+            $date = $session?->session_date?->format('Y-m-d') ?? 'Fecha desconocida';
+
+            $statusMap = [
+                'Present' => 'Asistió',
+                'Absent' => 'Ausente',
+                'Late' => 'Retardo',
+                'Excused' => 'Justificado',
+            ];
+
+            $statusColor = match ($attendance->attendance_status) {
+                'Present' => 'green',
+                'Absent' => 'red',
+                'Late' => 'amber',
+                'Excused' => 'blue',
+                default => 'slate',
+            };
+
+            return [
+                'id' => $attendance->id,
+                'date' => $date,
+                'status' => $statusMap[$attendance->attendance_status] ?? $attendance->attendance_status,
+                'status_raw' => $attendance->attendance_status,
+                'color' => $statusColor,
+                'method' => $attendance->registration_method,
+            ];
+        })->toArray();
+    }
+
+    public function getAttendanceOverview(int $studentId, float $solvencyThreshold = 75.0): array
+    {
+        $mobileData = $this->getMobileMeData($studentId);
+        $rawEnrollments = $mobileData['enrollments'] ?? [];
+
+        $enrollments = collect($rawEnrollments)->map(function ($entry) {
+            $item = is_array($entry) ? $entry : (array) $entry;
+            $subject = is_array($item['subject'] ?? null) ? $item['subject'] : [];
+            $section = is_array($item['section'] ?? null) ? $item['section'] : [];
+
+            $totalSessions = (int) ($item['total_sessions'] ?? $section['total_sessions'] ?? 0);
+            $attendedSessions = (int) ($item['attended_sessions'] ?? $section['attended_sessions'] ?? 0);
+            $hoursPerSession = max(1, (int) ($item['hours_per_session'] ?? $section['hours_per_session'] ?? 2));
+
+            $percentage = isset($item['attendance_percentage'])
+                ? round((float) $item['attendance_percentage'], 1)
+                : ($totalSessions > 0 ? round(($attendedSessions / $totalSessions) * 100, 1) : 0.0);
+
+            return [
+                'section_id' => (int) ($item['section_id'] ?? $section['id'] ?? 0),
+                'subject_code' => (string) ($item['subject_code'] ?? $subject['subject_code'] ?? ''),
+                'subject_name' => (string) ($item['subject_name'] ?? $subject['subject_name'] ?? ''),
+                'section_name' => (string) ($item['section_name'] ?? $section['section_name'] ?? ''),
+                'teacher_name' => (string) ($item['teacher_name'] ?? $section['teacher_name'] ?? ''),
+                'classroom' => $item['classroom'] ?? $section['classroom'] ?? null,
+                'attendance_percentage' => $percentage,
+                'attended_sessions' => $attendedSessions,
+                'total_sessions' => $totalSessions,
+                'attended_hours' => (int) ($item['attended_hours'] ?? ($attendedSessions * $hoursPerSession)),
+                'total_hours' => (int) ($item['total_hours'] ?? ($totalSessions * $hoursPerSession)),
+            ];
+        })->values();
+
+        $count = $enrollments->count();
+
+        return [
+            'summary' => [
+                'global_percentage' => isset($mobileData['attendance_rate'])
+                    ? round((float) $mobileData['attendance_rate'], 1)
+                    : ($count > 0 ? round($enrollments->avg('attendance_percentage'), 1) : 0.0),
+                'attended_hours' => (int) $enrollments->sum('attended_hours'),
+                'total_hours' => (int) $enrollments->sum('total_hours'),
+                'solvent_subjects' => $enrollments->filter(
+                    fn ($row) => $row['total_sessions'] > 0 && $row['attendance_percentage'] >= $solvencyThreshold
+                )->count(),
+                'critical_absences' => $enrollments->filter(
+                    fn ($row) => $row['total_sessions'] > 0 && $row['attendance_percentage'] < $solvencyThreshold
+                )->count(),
+            ],
+            'enrollments' => $enrollments->all(),
+        ];
     }
 
     private function formatSemesterOrdinal(int $semester): string

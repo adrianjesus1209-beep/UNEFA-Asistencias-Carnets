@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -9,42 +9,47 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import {
-  GraduationCap,
-  Users,
-  BookOpen,
-  ClipboardCheck,
-  ShieldCheck,
-  Sparkles,
-  ChevronRight,
-} from 'lucide-react-native';
+import { GraduationCap, Users } from 'lucide-react-native';
 import { UnefaColors } from '@/constants/theme';
 import { Header } from '@/components/Header';
 import { BottomNav } from '@/components/BottomNav';
 import { QrModal } from '@/components/QrModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { login } from '@/services/auth';
+import { useAuth } from '@/context/AuthContext';
 
 export default function LoginScreen() {
   const router = useRouter();
+  const { refreshUser } = useAuth();
+  const redirectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Estado del formulario y del tipo de usuario que inicia sesión.
   const [activeTab, setActiveTab] = useState<'estudiante' | 'personal'>('estudiante');
-  const [staffRole, setStaffRole] = useState<'profesor' | 'coordinador' | 'director'>('profesor');
   const [nacionalidad, setNacionalidad] = useState<'V' | 'E'>('V');
   const [cedula, setCedula] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showForgotNote, setShowForgotNote] = useState(false);
 
-  // Status feedback
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
 
-  const handleSubmit = () => {
+  useEffect(() => {
+    return () => {
+      if (redirectTimeoutRef.current) {
+        clearTimeout(redirectTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const clearMessages = () => {
     setErrorMsg('');
     setSuccessMsg('');
+  };
+
+  const handleSubmit = async () => {
+    clearMessages();
 
     if (!cedula.trim() || !password.trim()) {
       setErrorMsg('Ingresa tu número de cédula y tu contraseña institucional.');
@@ -57,28 +62,37 @@ export default function LoginScreen() {
     }
 
     setIsLoading(true);
-    const role = activeTab === 'estudiante' ? 'estudiante' : staffRole;
 
-    setTimeout(() => {
+    try {
+      const loginInput = `${nacionalidad}${cedula.trim()}`;
+
+      const response = await login({
+        login: loginInput,
+        password: password.trim(),
+        device_name: `unefa-app-${nacionalidad}${cedula.trim()}`,
+      });
+
+      await refreshUser();
+
+      setSuccessMsg(response.message);
+
+      if (redirectTimeoutRef.current) {
+        clearTimeout(redirectTimeoutRef.current);
+      }
+
+      redirectTimeoutRef.current = setTimeout(() => {
+        router.replace('/dashboard' as any);
+      }, 250);
+    } catch (error: any) {
+      setErrorMsg(error?.message ?? 'Error al iniciar sesión.');
+    } finally {
       setIsLoading(false);
-      setSuccessMsg(
-        `Acceso verificado para ${nacionalidad}-${cedula.trim()}. Redirigiendo al portal...`,
-      );
-      setTimeout(() => {
-        router.push({ pathname: '/dashboard' as any, params: { role } });
-      }, 500);
-    }, 800);
+    }
   };
 
   const selectTab = (tab: 'estudiante' | 'personal') => {
     setActiveTab(tab);
-    setErrorMsg('');
-    setSuccessMsg('');
-  };
-
-  // Mantiene accesos directos de prueba para revisar cada panel por separado.
-  const handleTestLogin = (role: 'estudiante' | 'profesor' | 'coordinador' | 'director') => {
-    router.push({ pathname: '/dashboard' as any, params: { role } });
+    clearMessages();
   };
 
   return (
@@ -91,7 +105,6 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled">
         <View className="w-full max-w-[480px] px-4 pt-4">
-          {/* Institutional banner */}
           <View className="mb-4 rounded-[18px] border border-unefa-blue bg-unefa-blueDeep p-[18px]">
             <View className="flex-row items-center justify-between">
               <View className="flex-row items-center gap-3">
@@ -123,7 +136,6 @@ export default function LoginScreen() {
             </Text>
           </View>
 
-          {/* Auth Main Card */}
           <View className="mb-5 rounded-[22px] border border-slate-200 bg-white p-5 shadow-lg">
             <View className="mb-5">
               <View className="mb-3 flex-row gap-2">
@@ -147,26 +159,7 @@ export default function LoginScreen() {
               </Text>
             </View>
 
-            {/* Selector de ingreso por tipo de usuario. */}
             <View className="mb-5 flex-row rounded-xl bg-slate-100 p-1">
-              <Pressable
-                className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-[10px] py-3 ${
-                  activeTab === 'estudiante' ? 'bg-unefa-blue' : ''
-                }`}
-                onPress={() => selectTab('estudiante')}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: activeTab === 'estudiante' }}>
-                <GraduationCap
-                  size={17}
-                  color={activeTab === 'estudiante' ? '#ffffff' : '#475569'}
-                />
-                <Text
-                  className={`text-xs font-extrabold ${
-                    activeTab === 'estudiante' ? 'text-white' : 'text-slate-600'
-                  }`}>
-                  Estudiantes
-                </Text>
-              </Pressable>
               <Pressable
                 className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-[10px] py-3 ${
                   activeTab === 'personal' ? 'bg-unefa-blue' : ''
@@ -176,147 +169,16 @@ export default function LoginScreen() {
                 accessibilityState={{ selected: activeTab === 'personal' }}>
                 <Users
                   size={17}
-                  color={activeTab === 'personal' ? '#ffffff' : '#475569'}
+                  color={activeTab === 'personal' ? '#1941c6' : '#475569'}
                 />
                 <Text
                   className={`text-xs font-extrabold ${
                     activeTab === 'personal' ? 'text-white' : 'text-slate-600'
                   }`}>
-                  Personal
+                  Acceso para los usuarios
                 </Text>
               </Pressable>
             </View>
-
-            {activeTab === 'estudiante' ? (
-              <View className="mb-5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
-                <View className="mb-3">
-                  <Text className="text-sm font-black text-slate-900">
-                    Probar como estudiante
-                  </Text>
-                </View>
-                <Pressable
-                  className="flex-row items-center rounded-xl border border-blue-200 bg-white p-2.5"
-                  onPress={() => handleTestLogin('estudiante')}
-                  accessibilityRole="button"
-                  accessibilityLabel="Iniciar sesión de prueba como estudiante">
-                  <View className="mr-2.5 h-9 w-9 items-center justify-center rounded-lg bg-[rgba(4,15,217,0.1)]">
-                    <GraduationCap size={18} color={UnefaColors.blue} />
-                  </View>
-                  <View className="flex-1">
-                    <Text className="text-[13px] font-extrabold text-unefa-blue">
-                      Estudiante
-                    </Text>
-                    <Text className="text-[10px] font-semibold text-slate-500">
-                      C.I. 28.123.456 · 7mo Semestre
-                    </Text>
-                  </View>
-                  <ChevronRight size={16} color={UnefaColors.blue} />
-                </Pressable>
-              </View>
-            ) : (
-              <View className="mb-5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
-                <View className="mb-3">
-                  <Text className="text-sm font-black text-slate-900">
-                    Probar panel de personal
-                  </Text>
-                </View>
-                <View className="gap-2">
-                  <Pressable
-                    className="flex-row items-center rounded-xl border border-teal-200 bg-white p-2.5"
-                    onPress={() => handleTestLogin('profesor')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Iniciar sesión de prueba como docente">
-                    <View className="mr-2.5 h-9 w-9 items-center justify-center rounded-lg bg-[rgba(13,148,136,0.12)]">
-                      <BookOpen size={18} color="#0d9488" />
-                    </View>
-                    <View className="flex-1">
-                      <Text className="text-[13px] font-extrabold text-teal-700">
-                        Profesor / Docente
-                      </Text>
-                      <Text className="text-[10px] font-semibold text-slate-500">
-                        C.I. 14.567.890 · Docente Ordinario
-                      </Text>
-                    </View>
-                    <ChevronRight size={16} color="#0d9488" />
-                  </Pressable>
-
-                  <Pressable
-                    className="flex-row items-center rounded-xl border border-amber-200 bg-white p-2.5"
-                    onPress={() => handleTestLogin('coordinador')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Iniciar sesión de prueba como coordinador">
-                    <View className="mr-2.5 h-9 w-9 items-center justify-center rounded-lg bg-[rgba(180,83,9,0.12)]">
-                      <ClipboardCheck size={18} color="#b45309" />
-                    </View>
-                    <View className="flex-1">
-                      <Text className="text-[13px] font-extrabold text-amber-700">
-                        Coordinador de Carrera
-                      </Text>
-                      <Text className="text-[10px] font-semibold text-slate-500">
-                        C.I. 11.234.567 · Coord. Carrera
-                      </Text>
-                    </View>
-                    <ChevronRight size={16} color="#b45309" />
-                  </Pressable>
-
-                  <Pressable
-                    className="flex-row items-center rounded-xl border border-slate-300 bg-white p-2.5"
-                    onPress={() => handleTestLogin('director')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Iniciar sesión de prueba como director">
-                    <View className="mr-2.5 h-9 w-9 items-center justify-center rounded-lg bg-[rgba(6,21,42,0.12)]">
-                      <ShieldCheck size={18} color={UnefaColors.navy} />
-                    </View>
-                    <View className="flex-1">
-                      <Text className="text-[13px] font-extrabold text-unefa-navy">
-                        Director de Núcleo
-                      </Text>
-                      <Text className="text-[10px] font-semibold text-slate-500">
-                        Cnel. Roberto Silva · Dir. General
-                      </Text>
-                    </View>
-                    <ChevronRight size={16} color={UnefaColors.navy} />
-                  </Pressable>
-                </View>
-              </View>
-            )}
-
-            {activeTab === 'personal' && (
-              <View className="mb-5">
-                <Text className="mb-2 text-[13px] font-bold text-neutral-950">
-                  Tipo de personal
-                </Text>
-                <View className="flex-row flex-wrap gap-2">
-                  {([
-                    ['profesor', 'Docente'],
-                    ['coordinador', 'Coordinación'],
-                    ['director', 'Dirección'],
-                  ] as const).map(([role, label]) => (
-                    <Pressable
-                      key={role}
-                      className={`rounded-xl border px-3 py-2 ${
-                        staffRole === role
-                          ? 'border-unefa-blue bg-unefa-blue'
-                          : 'border-slate-300 bg-white'
-                      }`}
-                      onPress={() => {
-                        setStaffRole(role);
-                        setErrorMsg('');
-                        setSuccessMsg('');
-                      }}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: staffRole === role }}>
-                      <Text
-                        className={`text-xs font-bold ${
-                          staffRole === role ? 'text-white' : 'text-slate-600'
-                        }`}>
-                        {label}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-            )}
 
             <Text className="mb-4 text-[13px] leading-[18px] text-slate-600">
               {activeTab === 'estudiante'
@@ -324,42 +186,39 @@ export default function LoginScreen() {
                 : 'Ingresa con tu documento de identidad y clave institucional del personal.'}
             </Text>
 
-            {/* Error alert */}
             {errorMsg ? (
               <View className="mb-4 rounded-xl border border-red-300 bg-red-100 p-3">
                 <Text className="text-[13px] font-bold text-unefa-red">
-                  ⚠️ {errorMsg}
+                  {errorMsg}
                 </Text>
               </View>
             ) : null}
 
-            {/* Success alert */}
             {successMsg ? (
               <View className="mb-4 rounded-xl border border-green-300 bg-green-100 p-3">
                 <Text className="text-[13px] font-bold leading-[18px] text-unefa-green">
-                  ✓ {successMsg}
+                  {successMsg}
                 </Text>
               </View>
             ) : null}
 
-            {/* Field: Documento de identidad */}
             <View className="mb-[18px]">
               <Text className="mb-1.5 text-[13px] font-bold text-neutral-950">
                 Documento de identidad
               </Text>
               <View className="flex-row gap-2">
-                {/* V / E Selector */}
                 <View className="flex-row rounded-xl bg-slate-100 p-[3px]">
                   <Pressable
                     className={`items-center justify-center rounded-[10px] px-3 py-2.5 ${
                       nacionalidad === 'V' ? 'bg-unefa-blue' : ''
                     }`}
-                    onPress={() => setNacionalidad('V')}>
+                    onPress={() => {
+                      setNacionalidad('V');
+                      clearMessages();
+                    }}>
                     <Text
                       className={`text-[13px] font-extrabold ${
-                        nacionalidad === 'V'
-                          ? 'text-white'
-                          : 'text-slate-500'
+                        nacionalidad === 'V' ? 'text-white' : 'text-slate-500'
                       }`}>
                       V-
                     </Text>
@@ -368,25 +227,25 @@ export default function LoginScreen() {
                     className={`items-center justify-center rounded-[10px] px-3 py-2.5 ${
                       nacionalidad === 'E' ? 'bg-unefa-blue' : ''
                     }`}
-                    onPress={() => setNacionalidad('E')}>
+                    onPress={() => {
+                      setNacionalidad('E');
+                      clearMessages();
+                    }}>
                     <Text
                       className={`text-[13px] font-extrabold ${
-                        nacionalidad === 'E'
-                          ? 'text-white'
-                          : 'text-slate-500'
+                        nacionalidad === 'E' ? 'text-white' : 'text-slate-500'
                       }`}>
                       E-
                     </Text>
                   </Pressable>
                 </View>
 
-                {/* Cédula Input */}
                 <TextInput
                   className="h-12 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm text-neutral-950"
                   value={cedula}
                   onChangeText={(val) => {
                     setCedula(val.replace(/\D/g, ''));
-                    setErrorMsg('');
+                    clearMessages();
                   }}
                   keyboardType="numeric"
                   maxLength={12}
@@ -398,7 +257,6 @@ export default function LoginScreen() {
               </View>
             </View>
 
-            {/* Field: Contraseña */}
             <View className="mb-[18px]">
               <View className="mb-1.5 flex-row items-center justify-between">
                 <Text className="text-[13px] font-bold text-neutral-950">
@@ -417,7 +275,7 @@ export default function LoginScreen() {
                   value={password}
                   onChangeText={(val) => {
                     setPassword(val);
-                    setErrorMsg('');
+                    clearMessages();
                   }}
                   secureTextEntry={!showPassword}
                   returnKeyType="go"
@@ -427,11 +285,7 @@ export default function LoginScreen() {
                 />
                 <Pressable
                   className="absolute right-3 px-2 py-1"
-                  onPress={() => setShowPassword((prev) => !prev)}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
-                  }>
+                  onPress={() => setShowPassword((prev) => !prev)}>
                   <Text className="text-xs font-bold text-unefa-blue">
                     {showPassword ? 'Ocultar' : 'Mostrar'}
                   </Text>
@@ -446,25 +300,20 @@ export default function LoginScreen() {
               )}
             </View>
 
-            {/* Submit Button */}
             <Pressable
               className="mt-1.5 flex-row items-center justify-center gap-2 rounded-[14px] bg-unefa-gold py-4 shadow-md"
               onPress={handleSubmit}
               disabled={isLoading}
-              accessibilityRole="button"
-              accessibilityLabel="Acceder al portal">
+              accessibilityRole="button">
               {isLoading ? (
                 <ActivityIndicator color={UnefaColors.navy} size="small" />
               ) : (
-                <>
-                  <Text className="text-[15px] font-black text-unefa-navy">
-                    Acceder al portal
-                  </Text>
-                </>
+                <Text className="text-[15px] font-black text-unefa-navy">
+                  Acceder al portal
+                </Text>
               )}
             </Pressable>
 
-            {/* Auth Switch */}
             <View className="mt-6 gap-2.5 border-t border-slate-300 pt-4">
               <Text className="text-center text-xs font-semibold text-slate-600">
                 ¿Todavía no tienes cuenta?
@@ -484,7 +333,6 @@ export default function LoginScreen() {
             </Text>
           </View>
 
-          {/* Aside Help */}
           <View className="rounded-[18px] border border-slate-200 bg-white p-[18px]">
             <Text className="mb-1.5 text-xs font-extrabold text-unefa-blue">
               ¿Necesitas ayuda?
@@ -501,7 +349,7 @@ export default function LoginScreen() {
           </View>
         </View>
       </ScrollView>
-      {/* La barra y el modal QR se mantienen disponibles desde el portal. */}
+
       <BottomNav activeTab="portal" onOpenQr={() => setQrOpen(true)} />
       <QrModal visible={qrOpen} onClose={() => setQrOpen(false)} />
     </SafeAreaView>

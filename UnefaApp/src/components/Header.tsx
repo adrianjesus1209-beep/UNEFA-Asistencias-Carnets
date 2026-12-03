@@ -44,31 +44,6 @@ export function Header({ subtitle, showBack, onMenuPress }: HeaderProps) {
           </Text>
         </View>
       </Pressable>
-
-      <View className="flex-row items-center gap-2">
-        {showBack && (
-          <Pressable
-            className="h-9 px-3 rounded-full items-center justify-center flex-row gap-1.5 border border-slate-200 bg-slate-50 active:bg-slate-100"
-            hitSlop={8}
-            onPress={handleGoHome}
-            accessibilityRole="button"
-            accessibilityLabel="Volver al inicio">
-            <ArrowLeft size={15} color="#0f172a" strokeWidth={2.5} />
-            <Text className="text-xs font-bold text-slate-900">Inicio</Text>
-          </Pressable>
-        )}
-
-        {onMenuPress && (
-          <Pressable
-            className="w-9 h-9 rounded-full items-center justify-center border border-slate-200 bg-slate-50 active:bg-slate-100"
-            hitSlop={8}
-            onPress={onMenuPress}
-            accessibilityRole="button"
-            accessibilityLabel="Abrir menú">
-            <Menu size={18} color="#0f172a" strokeWidth={2.5} />
-          </Pressable>
-        )}
-      </View>
     </View>
   );
 }

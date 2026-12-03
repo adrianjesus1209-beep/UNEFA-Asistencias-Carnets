@@ -16,4 +16,5 @@ interface AttendanceDAOInterface {
     public function statisticsByFaculty(int $periodId): array;
     public function attendanceOfTeacherToday(int $teacherId, string $date): array;
     public function countQrAccessesByPeriod(int $periodId): int;
+    public function historyByStudentAndSection(int $studentId, int $sectionId): Collection;
 }

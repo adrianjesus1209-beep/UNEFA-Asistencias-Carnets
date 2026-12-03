@@ -33,13 +33,21 @@ class DirectorDashboardRequest extends FormRequest
         $lastName = $this->input('last_name');
         $email = $this->input('email');
 
+        $cleanPeriodId = ($periodId !== null && $periodId !== '')
+            ? preg_replace('/\D+/', '', (string) $periodId)
+            : null;
+
+        $cleanCareerId = ($careerId !== null && $careerId !== '')
+            ? preg_replace('/\D+/', '', (string) $careerId)
+            : null;
+
         $this->merge([
-            'period_id'  => ($periodId !== null && $periodId !== '') ? preg_replace('/\D+/', '', (string) $periodId) : null,
-            'career_id'  => ($careerId !== null && $careerId !== '') ? preg_replace('/\D+/', '', (string) $careerId) : null,
-            'cedula'     => ($cedula !== null && $cedula !== '') ? preg_replace('/\D+/', '', (string) $cedula) : null,
-            'first_name' => ($firstName !== null && $firstName !== '') ? Sanitizer::clean((string) $firstName) : null,
-            'last_name'  => ($lastName !== null && $lastName !== '') ? Sanitizer::clean((string) $lastName) : null,
-            'email'      => ($email !== null && $email !== '') ? strtolower((string) Sanitizer::clean((string) $email)) : null,
+            'period_id'  => ($cleanPeriodId !== null && $cleanPeriodId !== '') ? $cleanPeriodId : null,
+            'career_id'  => ($cleanCareerId !== null && $cleanCareerId !== '') ? $cleanCareerId : null,
+            'cedula'     => ($cedula !== null && trim((string) $cedula) !== '') ? preg_replace('/\D+/', '', (string) $cedula) : null,
+            'first_name' => ($firstName !== null && trim((string) $firstName) !== '') ? Sanitizer::clean((string) $firstName) : null,
+            'last_name'  => ($lastName !== null && trim((string) $lastName) !== '') ? Sanitizer::clean((string) $lastName) : null,
+            'email'      => ($email !== null && trim((string) $email) !== '') ? strtolower((string) Sanitizer::clean((string) $email)) : null,
         ]);
     }
 

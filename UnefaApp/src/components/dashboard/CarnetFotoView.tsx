@@ -1,5 +1,15 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  Image,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 import {
   Camera,
   Image as ImageIcon,
@@ -13,44 +23,254 @@ import {
 import { UnefaColors } from '@/constants/theme';
 import { RoleConfig } from './types';
 
+export interface SelectedPhotoAsset {
+  uri: string;
+  name: string;
+  mimeType: string;
+  source: 'camera' | 'gallery' | 'file';
+}
+
 interface CarnetFotoViewProps {
   config: RoleConfig;
+  initialPhotoUri?: string | null;
+  uploadUrl?: string;
+  token?: string | null;
+  onPhotoSaved?: (photoUrl: string) => Promise<void> | void;
+  onSavePhoto?: (
+    asset: SelectedPhotoAsset,
+    rotation: number
+  ) => Promise<string | void> | string | void;
 }
 
 type PhotoSource = 'none' | 'camera' | 'gallery' | 'file';
 
-export function CarnetFotoView({ config }: CarnetFotoViewProps) {
+function normalizeFilePart(asset: SelectedPhotoAsset): {
+  uri: string;
+  name: string;
+  type: string;
+} {
+  const rawMime = (asset.mimeType || '').toLowerCase();
+  const isPng =
+    rawMime.includes('png') || asset.name.toLowerCase().endsWith('.png');
+
+  const type = isPng ? 'image/png' : 'image/jpeg';
+  const ext = isPng ? 'png' : 'jpg';
+  const cleanBase = (asset.name || 'carnet')
+    .replace(/\.[^/.]+$/, '')
+    .replace(/[^a-zA-Z0-9_-]/g, '_');
+
+  return {
+    uri: asset.uri,
+    name: `${cleanBase || 'carnet'}.${ext}`,
+    type,
+  };
+}
+
+function uploadPhotoWithXhr(
+  url: string,
+  token: string,
+  asset: SelectedPhotoAsset,
+  rotation: number
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const filePart = normalizeFilePart(asset);
+    const formData = new FormData();
+    formData.append('photo', filePart as unknown as Blob);
+    formData.append('rotation', String(rotation));
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url, true);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+    xhr.onload = () => {
+      let parsed: any = {};
+      try {
+        parsed = xhr.responseText ? JSON.parse(xhr.responseText) : {};
+      } catch {
+        parsed = {};
+      }
+
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(parsed?.photo_url || asset.uri);
+        return;
+      }
+
+      const validationMsg = parsed?.errors
+        ? Object.values(parsed.errors).flat().join(' · ')
+        : null;
+      reject(
+        new Error(
+          validationMsg ||
+            parsed?.message ||
+            `Error del servidor (${xhr.status}) al guardar la fotografía.`
+        )
+      );
+    };
+
+    xhr.onerror = () => {
+      reject(new Error('Error de red al conectar con el servidor.'));
+    };
+
+    xhr.send(formData);
+  });
+}
+
+export function CarnetFotoView({
+  config,
+  initialPhotoUri = null,
+  uploadUrl,
+  token,
+  onPhotoSaved,
+  onSavePhoto,
+}: CarnetFotoViewProps) {
   const [photoSource, setPhotoSource] = useState<PhotoSource>('none');
+  const [photoUri, setPhotoUri] = useState<string | null>(initialPhotoUri);
+  const [photoMeta, setPhotoMeta] = useState<SelectedPhotoAsset | null>(null);
   const [rotation, setRotation] = useState(0);
   const [savedSuccess, setSavedSuccess] = useState(false);
-  const [photoStatus, setPhotoStatus] = useState<'pending' | 'loaded'>('pending');
+  const [isSaving, setIsSaving] = useState(false);
+  const [photoStatus, setPhotoStatus] = useState<'pending' | 'loaded'>(
+    initialPhotoUri ? 'loaded' : 'pending'
+  );
 
-  const handleSelectSource = (source: PhotoSource) => {
-    setPhotoSource(source);
-    setPhotoStatus('loaded');
-    setSavedSuccess(false);
+  const handleTakeCamera = async () => {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        'Permiso requerido',
+        'Permite el acceso a la cámara para tomar la foto del carnet.'
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [3, 4],
+      quality: 0.85,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      const payload: SelectedPhotoAsset = {
+        uri: asset.uri,
+        name: asset.fileName ?? `carnet_${config.cedula || 'usuario'}.jpg`,
+        mimeType: asset.mimeType ?? 'image/jpeg',
+        source: 'camera',
+      };
+      setPhotoSource('camera');
+      setPhotoUri(asset.uri);
+      setPhotoMeta(payload);
+      setRotation(0);
+      setPhotoStatus('loaded');
+      setSavedSuccess(false);
+    }
+  };
+
+  const handlePickGallery = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        'Permiso requerido',
+        'Permite el acceso a la galería para elegir tu foto.'
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [3, 4],
+      quality: 0.85,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      const payload: SelectedPhotoAsset = {
+        uri: asset.uri,
+        name: asset.fileName ?? `carnet_${config.cedula || 'usuario'}.jpg`,
+        mimeType: asset.mimeType ?? 'image/jpeg',
+        source: 'gallery',
+      };
+      setPhotoSource('gallery');
+      setPhotoUri(asset.uri);
+      setPhotoMeta(payload);
+      setRotation(0);
+      setPhotoStatus('loaded');
+      setSavedSuccess(false);
+    }
+  };
+
+  const handlePickFile = async () => {
+    const result = await DocumentPicker.getDocumentAsync({
+      type: ['image/jpeg', 'image/png'],
+      copyToCacheDirectory: true,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      const file = result.assets[0];
+      const payload: SelectedPhotoAsset = {
+        uri: file.uri,
+        name: file.name,
+        mimeType: file.mimeType ?? 'image/jpeg',
+        source: 'file',
+      };
+      setPhotoSource('file');
+      setPhotoUri(file.uri);
+      setPhotoMeta(payload);
+      setRotation(0);
+      setPhotoStatus('loaded');
+      setSavedSuccess(false);
+    }
   };
 
   const handleRotate = () => {
     setRotation((prev) => (prev + 90) % 360);
+    setSavedSuccess(false);
   };
 
   const handleReset = () => {
     setPhotoSource('none');
+    setPhotoUri(null);
+    setPhotoMeta(null);
     setRotation(0);
     setPhotoStatus('pending');
     setSavedSuccess(false);
   };
 
-  const handleSave = () => {
-    if (photoStatus === 'loaded') {
+  const handleSave = async () => {
+    if (photoStatus !== 'loaded' || !photoMeta || isSaving) return;
+
+    try {
+      setIsSaving(true);
+      let finalUri: string | void = undefined;
+
+      if (uploadUrl && token) {
+        finalUri = await uploadPhotoWithXhr(uploadUrl, token, photoMeta, rotation);
+        if (onPhotoSaved && typeof finalUri === 'string') {
+          await onPhotoSaved(finalUri);
+        }
+      } else if (onSavePhoto) {
+        finalUri = await onSavePhoto(photoMeta, rotation);
+      }
+
+      if (typeof finalUri === 'string' && finalUri.length > 0) {
+        setPhotoUri(finalUri);
+      }
       setSavedSuccess(true);
+    } catch (err: any) {
+      Alert.alert(
+        'Error al guardar',
+        err?.message ?? 'No se pudo guardar la fotografía.'
+      );
+    } finally {
+      setIsSaving(false);
     }
   };
 
   return (
     <View className="gap-5">
-      {/* Encabezado */}
       <View className="bg-white rounded-[18px] p-4 border border-slate-200">
         <View className="flex-row items-center gap-2 mb-1">
           <Sparkles size={16} color={UnefaColors.goldDark} />
@@ -69,7 +289,6 @@ export function CarnetFotoView({ config }: CarnetFotoViewProps) {
         </Text>
       </View>
 
-      {/* Notificación de éxito si fue guardada */}
       {savedSuccess && (
         <View className="flex-row items-center gap-3 bg-emerald-50 border border-emerald-300 rounded-2xl p-4">
           <CheckCircle2 size={22} color="#059669" />
@@ -78,13 +297,12 @@ export function CarnetFotoView({ config }: CarnetFotoViewProps) {
               ¡Fotografía consignada con éxito!
             </Text>
             <Text className="text-[11px] text-emerald-700">
-              La imagen cumple la proporción 3:4 y ha sido vinculada a su carnet digital 2026-I.
+              La imagen cumple la proporción 3:4 y ha sido vinculada a su carnet digital.
             </Text>
           </View>
         </View>
       )}
 
-      {/* Estudio de foto con marco oficial 3:4 */}
       <View className="bg-white rounded-[18px] p-5 border border-slate-200 items-center">
         <View className="flex-row justify-between w-full items-center mb-3">
           <Text className="text-xs font-black uppercase text-slate-600">
@@ -106,33 +324,17 @@ export function CarnetFotoView({ config }: CarnetFotoViewProps) {
           </View>
         </View>
 
-        {/* Contenedor con aspecto 3:4 */}
         <View
           style={[
             styles.photoFrame,
             { transform: [{ rotate: `${rotation}deg` }] },
           ]}>
-          {photoStatus === 'loaded' ? (
-            <View className="w-full h-full items-center justify-center bg-slate-800 p-2">
-              <View className="w-24 h-24 rounded-full bg-blue-100 items-center justify-center mb-2 border-2 border-amber-400">
-                <User size={52} color={UnefaColors.navy} />
-              </View>
-              <Text className="text-xs font-black text-white text-center">
-                {config.name}
-              </Text>
-              <Text className="text-[10px] font-bold text-amber-400 text-center">
-                {config.cedula}
-              </Text>
-              <View className="mt-2 px-2 py-0.5 rounded bg-emerald-600/80">
-                <Text className="text-[9px] font-black text-white uppercase">
-                  {photoSource === 'camera'
-                    ? 'Captura de Cámara'
-                    : photoSource === 'gallery'
-                    ? 'Imagen de Galería'
-                    : 'Archivo Adjuntado'}
-                </Text>
-              </View>
-            </View>
+          {photoStatus === 'loaded' && photoUri ? (
+            <Image
+              source={{ uri: photoUri }}
+              resizeMode="cover"
+              className="w-full h-full"
+            />
           ) : (
             <View className="w-full h-full items-center justify-center bg-slate-100 p-4">
               <View className="w-20 h-20 rounded-full bg-slate-200 items-center justify-center mb-3">
@@ -147,7 +349,6 @@ export function CarnetFotoView({ config }: CarnetFotoViewProps) {
             </View>
           )}
 
-          {/* Guías de composición (regla de los tercios) */}
           <View pointerEvents="none" style={styles.gridOverlay}>
             <View style={styles.gridRow}>
               <View style={[styles.gridCell, styles.borderRight, styles.borderBottom]} />
@@ -167,7 +368,6 @@ export function CarnetFotoView({ config }: CarnetFotoViewProps) {
           </View>
         </View>
 
-        {/* Metadatos y controles de ajuste */}
         <View className="w-full mt-3 flex-row items-center justify-between pt-2 border-t border-slate-100">
           <Text className="text-[11px] font-mono font-bold text-slate-500">
             Proporción: 3:4 (mín. 600×800)
@@ -194,7 +394,6 @@ export function CarnetFotoView({ config }: CarnetFotoViewProps) {
         </View>
       </View>
 
-      {/* Opciones interactivas para agregar la foto */}
       <View className="bg-white rounded-[18px] p-4 border border-slate-200">
         <Text className="text-[10px] font-black tracking-widest uppercase mb-1 text-slate-500">
           MÉTODOS DE CAPTURA DISPONIBLES
@@ -204,11 +403,10 @@ export function CarnetFotoView({ config }: CarnetFotoViewProps) {
         </Text>
 
         <View className="gap-2.5">
-          {/* Opción 1: Cámara */}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Tomar foto con la cámara"
-            onPress={() => handleSelectSource('camera')}
+            onPress={handleTakeCamera}
             className={`flex-row items-center gap-3.5 p-3.5 rounded-2xl border active:opacity-90 ${
               photoSource === 'camera'
                 ? 'bg-blue-50/70 border-unefa-blue'
@@ -232,11 +430,10 @@ export function CarnetFotoView({ config }: CarnetFotoViewProps) {
             )}
           </Pressable>
 
-          {/* Opción 2: Galería */}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Seleccionar de la galería"
-            onPress={() => handleSelectSource('gallery')}
+            onPress={handlePickGallery}
             className={`flex-row items-center gap-3.5 p-3.5 rounded-2xl border active:opacity-90 ${
               photoSource === 'gallery'
                 ? 'bg-blue-50/70 border-unefa-blue'
@@ -260,11 +457,10 @@ export function CarnetFotoView({ config }: CarnetFotoViewProps) {
             )}
           </Pressable>
 
-          {/* Opción 3: Subir archivo */}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Cargar archivo digital"
-            onPress={() => handleSelectSource('file')}
+            onPress={handlePickFile}
             className={`flex-row items-center gap-3.5 p-3.5 rounded-2xl border active:opacity-90 ${
               photoSource === 'file'
                 ? 'bg-blue-50/70 border-unefa-blue'
@@ -289,22 +485,25 @@ export function CarnetFotoView({ config }: CarnetFotoViewProps) {
           </Pressable>
         </View>
 
-        {/* Botón Guardar */}
         {photoStatus === 'loaded' && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Guardar foto del carnet"
+            disabled={isSaving}
             onPress={handleSave}
             className="mt-4 py-3.5 rounded-xl items-center active:opacity-90"
             style={{ backgroundColor: UnefaColors.blue }}>
-            <Text className="text-sm font-black text-white">
-              Guardar Foto del Carnet
-            </Text>
+            {isSaving ? (
+              <ActivityIndicator size="small" color="#ffffff" />
+            ) : (
+              <Text className="text-sm font-black text-white">
+                Guardar Foto del Carnet
+              </Text>
+            )}
           </Pressable>
         )}
       </View>
 
-      {/* Normativa y requisitos oficiales */}
       <View className="bg-slate-50 rounded-[18px] p-4 border border-slate-200">
         <View className="flex-row items-center gap-2 mb-2">
           <Info size={16} color={UnefaColors.blue} />

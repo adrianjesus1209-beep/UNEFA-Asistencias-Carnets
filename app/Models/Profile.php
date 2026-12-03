@@ -46,8 +46,10 @@ class Profile extends Model
     public function getFullNameAttribute(): string
     {
         $parts = array_filter([
-            $this->first_name,$this->middle_name,
-            $this->last_name,$this->second_last_name,
+            $this->first_name,
+            $this->middle_name,
+            $this->last_name,
+            $this->second_last_name,
         ]);
 
         return implode(' ', $parts);

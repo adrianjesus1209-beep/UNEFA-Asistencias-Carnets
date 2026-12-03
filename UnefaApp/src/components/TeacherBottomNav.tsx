@@ -6,6 +6,7 @@ export type TeacherTab = 'inicio' | 'clase' | 'actas' | 'perfil';
 
 interface TeacherBottomNavProps {
   activeTab?: TeacherTab;
+  onPressInicio?: () => void;
   onPressClase?: () => void;
   onPressActas?: () => void;
   onPressPerfil?: () => void;
@@ -15,6 +16,7 @@ const TEAL = '#0d9488';
 
 export function TeacherBottomNav({
   activeTab = 'clase',
+  onPressInicio,
   onPressClase,
   onPressActas,
   onPressPerfil,
@@ -28,19 +30,28 @@ export function TeacherBottomNav({
   const color = (tab: TeacherTab) => (isActive(tab) ? TEAL : '#475569');
   const stroke = (tab: TeacherTab) => (isActive(tab) ? 2.5 : 2);
 
+  const handlePressPrimary = () => {
+    if (onPressInicio) {
+      onPressInicio();
+    }
+    if (onPressClase) {
+      onPressClase();
+    }
+  };
+
   return (
     <View
       style={[
         styles.bar,
         Platform.OS === 'ios' ? styles.iosPadding : styles.androidPadding,
       ]}>
-      {/* Clase activa — acción primaria con pill teal */}
+      {/* Clase activa / Inicio — acción primaria con pill teal */}
       <Pressable
         style={styles.tab}
         accessibilityRole="tab"
         accessibilityState={{ selected: isClaseActive }}
-        accessibilityLabel="Clase activa"
-        onPress={onPressClase}>
+        accessibilityLabel="Inicio y clase activa"
+        onPress={handlePressPrimary}>
         <View style={[styles.clasePill, isClaseActive && styles.clasePillActive]}>
           <Radio
             size={18}
@@ -108,7 +119,6 @@ const styles = StyleSheet.create({
     color: TEAL,
     fontWeight: '800',
   },
-  // Clase pill — acción primaria del docente
   clasePill: {
     width: 38,
     height: 38,

@@ -1,33 +1,121 @@
-import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Award, Users, Calendar } from 'lucide-react-native';
 import { UnefaColors } from '@/constants/theme';
 import { COURSES, getCourseStats } from '@/constants/attendance';
+import { apiRequest } from '@/services/api';
+import { getToken } from '@/services/tokenStorage';
 import { MetricsGrid } from './MetricsGrid';
 
-const ACTIONS = [
-  { icon: <Award size={20} color="#0d9488" />, title: 'Cargar Calificaciones 1er Corte', sub: 'Plazo de consignación abierto hasta la semana 6' },
-  { icon: <Users size={20} color={UnefaColors.blue} />, title: 'Reportar Inasistencias Críticas', sub: 'Notificación preventiva a la Coordinación de Carrera' },
-  { icon: <Calendar size={20} color={UnefaColors.goldDark} />, title: 'Planificación Semestral Consolidada', sub: 'Cronograma de evaluaciones, talleres y defensas' },
-];
+interface TeacherCourseCard {
+  id: string | number;
+  section: string;
+  name: string;
+  room: string;
+  schedule: string;
+  studentsCount: number;
+  attendanceRate: number;
+}
+
+interface TeacherCoursesResponse {
+  courses?: {
+    id: string | number;
+    section: string;
+    name: string;
+    room?: string;
+    schedule?: string;
+    students?: { status?: string }[];
+    students_count?: number;
+    attendance_rate?: number;
+  }[];
+  total_sessions?: number;
+}
 
 export function ProfesorDashboard() {
   const router = useRouter();
-  const totalStudents = COURSES.reduce((acc, c) => acc + c.students.length, 0);
-  const totalPresent = COURSES.reduce(
-    (acc, c) => acc + getCourseStats(c).present,
-    0
-  );
-  const avgAttendance = `${((totalPresent / totalStudents) * 100).toFixed(1)}%`;
+  const [courseCards, setCourseCards] = useState<TeacherCourseCard[]>([]);
+  const [totalSessions, setTotalSessions] = useState<number | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+
+  const loadTeacherData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const token = await getToken();
+      if (!token) {
+        const fallback = COURSES.map((c) => {
+          const stats = getCourseStats(c);
+          return {
+            id: c.id,
+            section: c.section,
+            name: c.name,
+            room: c.room,
+            schedule: c.schedule,
+            studentsCount: stats.total,
+            attendanceRate: stats.total > 0 ? (stats.present / stats.total) * 100 : 0,
+          };
+        });
+        setCourseCards(fallback);
+        setTotalSessions(32);
+        return;
+      }
+
+      const data = await apiRequest<TeacherCoursesResponse>('/api/v1/teacher/courses', {
+        method: 'GET',
+        token,
+      });
+
+      const list = Array.isArray(data?.courses) ? data.courses : [];
+      const mapped: TeacherCourseCard[] = list.map((item) => {
+        const studentsArr = Array.isArray(item.students) ? item.students : [];
+        const count =
+          typeof item.students_count === 'number' ? item.students_count : studentsArr.length;
+        const presentCount = studentsArr.filter((s) => s.status === 'asistente').length;
+        const rate =
+          typeof item.attendance_rate === 'number'
+            ? item.attendance_rate
+            : count > 0
+              ? (presentCount / count) * 100
+              : 0;
+
+        return {
+          id: item.id,
+          section: item.section,
+          name: item.name,
+          room: item.room || 'Sin aula',
+          schedule: item.schedule || 'Horario no asignado',
+          studentsCount: count,
+          attendanceRate: rate,
+        };
+      });
+
+      setCourseCards(mapped);
+      setTotalSessions(typeof data?.total_sessions === 'number' ? data.total_sessions : 0);
+    } catch {
+      setCourseCards([]);
+      setTotalSessions(0);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadTeacherData();
+  }, [loadTeacherData]);
+
+  const totalStudents = courseCards.reduce((acc, c) => acc + c.studentsCount, 0);
+  const avgAttendanceNum =
+    courseCards.length > 0
+      ? courseCards.reduce((acc, c) => acc + c.attendanceRate, 0) / courseCards.length
+      : 0;
+  const avgAttendance = `${avgAttendanceNum.toFixed(1)}%`;
 
   return (
     <View className="gap-5">
       <MetricsGrid
         items={[
-          { value: String(COURSES.length), label: 'Secciones asignadas' },
+          { value: String(courseCards.length), label: 'Secciones asignadas' },
           { value: String(totalStudents), label: 'Alumnos matriculados' },
-          { value: '32', label: 'Clases impartidas', valueColor: '#0d9488' },
+          { value: String(totalSessions ?? 0), label: 'Clases impartidas', valueColor: '#0d9488' },
           { value: avgAttendance, label: 'Asistencia promedio', valueColor: UnefaColors.green },
         ]}
       />
@@ -36,41 +124,71 @@ export function ProfesorDashboard() {
       <View className="bg-white rounded-[18px] p-4 border border-slate-200">
         <View className="flex-row justify-between items-start mb-3.5">
           <View>
-            <Text className="text-[10px] font-black tracking-widest uppercase mb-0.5"
+            <Text
+              className="text-[10px] font-black tracking-widest uppercase mb-0.5"
               style={{ color: UnefaColors.blue }}>
               CÁTEDRA ACTIVA
             </Text>
             <Text className="text-base font-black text-slate-900">Secciones</Text>
           </View>
-          <View className="px-2 py-1 rounded-lg" style={{ backgroundColor: 'rgba(13, 148, 136, 0.1)' }}>
-            <Text className="text-[11px] font-black" style={{ color: '#0d9488' }}>Activas 2026-I</Text>
+          <View
+            className="px-2 py-1 rounded-lg"
+            style={{ backgroundColor: 'rgba(13, 148, 136, 0.1)' }}>
+            <Text className="text-[11px] font-black" style={{ color: '#0d9488' }}>
+              Activas
+            </Text>
           </View>
         </View>
 
-        {COURSES.map((course) => {
-          const stats = getCourseStats(course);
-          return (
-            <View key={course.id} className="bg-slate-50 rounded-2xl p-3.5 mb-3 border border-slate-200">
+        {loading ? (
+          <View className="py-6 items-center justify-center">
+            <ActivityIndicator size="small" color={UnefaColors.navy} />
+            <Text className="mt-2 text-xs font-semibold text-slate-500">
+              Cargando secciones...
+            </Text>
+          </View>
+        ) : courseCards.length === 0 ? (
+          <View className="bg-slate-50 rounded-2xl p-4 border border-slate-200">
+            <Text className="text-xs font-bold text-slate-700">
+              No hay secciones asignadas para este período.
+            </Text>
+          </View>
+        ) : (
+          courseCards.map((course) => (
+            <View
+              key={String(course.id)}
+              className="bg-slate-50 rounded-2xl p-3.5 mb-3 border border-slate-200">
               <View className="flex-row justify-between items-start mb-2">
-                <View>
-                  <Text className="text-[11px] font-black uppercase" style={{ color: '#0d9488' }}>
+                <View className="flex-1 pr-2">
+                  <Text
+                    className="text-[11px] font-black uppercase"
+                    style={{ color: '#0d9488' }}>
                     {course.section}
                   </Text>
                   <Text className="text-[15px] font-black text-slate-900">{course.name}</Text>
                 </View>
-                <View className="px-2 py-1 rounded-xl items-center"
+                <View
+                  className="px-2 py-1 rounded-xl items-center"
                   style={{ backgroundColor: 'rgba(13, 148, 136, 0.1)' }}>
                   <Text className="text-[13px] font-black" style={{ color: '#0d9488' }}>
-                    {stats.percent}
+                    {`${course.attendanceRate.toFixed(1)}%`}
                   </Text>
-                  <Text className="text-[9px] font-bold" style={{ color: '#0d9488' }}>Asistencia</Text>
+                  <Text className="text-[9px] font-bold" style={{ color: '#0d9488' }}>
+                    Asistencia
+                  </Text>
                 </View>
               </View>
 
               <View className="flex-row flex-wrap gap-2.5 mb-3">
-                <Text className="text-[11px] font-semibold text-slate-500">👥 {stats.total} estudiantes</Text>
-                <Text className="text-[11px] font-semibold text-slate-500">🕒 {course.schedule}</Text>
-                <Text className="text-[11px] font-semibold text-slate-500">📍 {course.room}</Text>
+                <Text className="text-[11px] font-semibold text-slate-500">
+                  👥 {course.studentsCount} estudiantes
+                </Text>
+                <Text className="text-[11px] font-semibold text-slate-500">
+                  🕒 {course.schedule}
+                </Text>
+                <Text className="text-[11px] font-semibold text-slate-500">
+                  📍 {course.room}
+                </Text>
               </View>
 
               <View className="flex-row gap-2 pt-2.5" style={styles.courseActionBorder}>
@@ -83,29 +201,8 @@ export function ProfesorDashboard() {
                 </Pressable>
               </View>
             </View>
-          );
-        })}
-      </View>
-
-      {/* Herramientas */}
-      <View className="bg-white rounded-[18px] p-4 border border-slate-200">
-        <Text className="text-[10px] font-black tracking-widest uppercase mb-0.5"
-          style={{ color: UnefaColors.blue }}>
-          GESTIÓN ACADÉMICA DOCENTE
-        </Text>
-        <Text className="text-base font-black text-slate-900 mb-2.5">Operaciones de cátedra</Text>
-        <View className="gap-2.5 mt-2.5">
-          {ACTIONS.map((action, idx) => (
-            <View key={idx}
-              className="flex-row items-center gap-3 bg-slate-50 rounded-xl p-3 border border-slate-200">
-              {action.icon}
-              <View className="flex-1">
-                <Text className="text-[13px] font-black text-slate-900">{action.title}</Text>
-                <Text className="text-[11px] text-slate-400">{action.sub}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
+          ))
+        )}
       </View>
     </View>
   );

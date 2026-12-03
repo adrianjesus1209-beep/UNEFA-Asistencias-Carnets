@@ -15,8 +15,6 @@
 @section('descripcion', 'Panel del estudiante del Sistema Integral de Asistencias y Carnetización Digital de la UNEFA. Período académico ' . $periodo['nombre'] . '.')
 
 @section('content')
-   
-
     @if(session('student_status'))
         <div class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800" role="status">
             {{ session('student_status') }}

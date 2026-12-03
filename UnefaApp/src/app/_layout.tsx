@@ -1,3 +1,4 @@
+// src/app/_layout.tsx
 import '@/global.css';
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';
@@ -5,13 +6,15 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppThemeProvider } from '@/context/ThemeContext';
+import { AuthProvider } from '@/context/AuthContext';
+import { AlertProvider } from '@/context/AlertContext';
 
-// Previene el ocultamiento automatico de la pantalla de inicio
+// Previene el ocultamiento automático de la pantalla de inicio
 SplashScreen.preventAutoHideAsync();
 
-
-// Configuracion del navegador principal y transicion de pantallas.
-
+/**
+ * Configuración del navegador principal y transición de pantallas.
+ */
 function RootNavigator() {
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
@@ -38,13 +41,17 @@ function RootNavigator() {
 }
 
 /**
- * Componente raiz con proveedores de contexto y tema global.
+ * Componente raíz con proveedores de contexto y tema global.
  */
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppThemeProvider>
-        <RootNavigator />
+        <AlertProvider>
+          <AuthProvider>
+            <RootNavigator />
+          </AuthProvider>
+        </AlertProvider>
       </AppThemeProvider>
     </SafeAreaProvider>
   );
