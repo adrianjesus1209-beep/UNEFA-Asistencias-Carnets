@@ -17,7 +17,7 @@ A continuación se detalla la línea de tiempo oficial de diseño, ajuste e inte
 | Fecha | Versión | Tipo de Cambio | Resumen del Hito |
 | :---: | :---: | :--- | :--- |
 | **20/11/2026** | `v1.0.0` | **Creación Inicial del Esquema** | Creación y despliegue inicial de las 5 migraciones Laravel (`database/migrations/`), estructuración de las 22 tablas en 3FN, desarrollo del seeder base `UnefaInitialDataSeeder.php` y generación del script DDL [schema.sql](../../database/schema.sql). |
-| **21/11/2026** | `v2.0.0` | **Directrices Institucionales Mandatorias** | Emisión e incorporación formal de las 5 nuevas directrices operativas: adopción de QR único y permanente por usuario, carnetización independiente para múltiples roles por persona, bloqueo curricular por materias arrastradas, migración de nomenclatura "SICEU" a "Portal" con login dual y registro convencional, y fijación del hito evaluativo en Semana 8. |
+| **21/11/2026** | `v2.0.0` | **Directrices Institucionales Mandatorias** | Emisión e incorporación formal de las 4 nuevas directrices operativas: adopción de QR único y permanente por usuario, carnetización independiente para múltiples roles por persona, bloqueo curricular por materias arrastradas, y migración de nomenclatura "SICEU" a "Portal" con login dual y registro convencional. |
 | **22/11/2026** | `v2.1.0` | **Integración y Consolidación en `develop`** | Fusión integral en la rama `develop` de Laravel 12, migraciones, seeders, vistas Blade y aplicación móvil Expo. Actualización bidireccional entre la base de datos y la Especificación de Requerimientos, resolución de inconsistencias de índices y adición de recomendaciones para observadores de eventos. |
 
 ---
@@ -47,10 +47,6 @@ Este apartado resume todos los cambios arquitecturales, estructurales y funciona
 - **Registro Directo de Cuenta Convencional:**
   - El flujo de registro estudiantil ya no opera bajo el esquema antiguo de preinscripción CINU, sino como una apertura de cuenta formal universitaria que asienta el perfil en `profile`, la cuenta en `user_account` en estado `Pending` y habilita la subida de documentos a `document_registration`.
 
-### 3. Sincronización con el Cronograma Académico (Semana 8)
-- **Hito Evaluativo Sumativo (1er y 2do Corte):**
-  - En virtud de la confirmación docente de evaluar el 1er y 2do corte juntos en la **Semana 8**, se ajustaron las validaciones de las tablas `academic_period` (duración estándar de 16 semanas), `calendar_event` (eventos de corte de notas) y `class_session` (`week_number`), garantizando el registro ordenado de las sesiones que preceden a dicha evaluación.
-
 ---
 
 ## Matriz de Trazabilidad: Directrices vs Base de Datos
@@ -61,7 +57,6 @@ Este apartado resume todos los cambios arquitecturales, estructurales y funciona
 | **Múltiples Roles y Carnets** | `user_role`, `system_role`, `role_permission` | `credential_number`, `credential_issued_at`, `credential_expires_at`, `is_active` | `uniq_credential_number` (UNIQUE), `uniq_user_role` (UNIQUE compuesto) | Permite asignar varios roles a un usuario. Cada asignación genera una credencial física/digital con serial y vigencia propia. |
 | **Control de Materias Arrastradas** | `profile`, `section_enrollment`, `course_prerequisite`, `subject` | `profile.has_dragged_subjects`, `profile.current_semester`, `section_enrollment.is_dragged`, `section_enrollment.status` | `idx_profile_semester`, `idx_enrollment_dragged` | Si el alumno reprueba (`Failed`) o arrastra (`is_dragged`), el sistema bloquea su avance curricular al semestre superior hasta aprobarla. |
 | **Ajustes de Interfaz y Acceso** | `user_account`, `verification_code`, `document_registration` | `code_type`, `security_pin_hash`, `pin_expires_at`, `document_registration.status` | `idx_vc_lookup`, `idx_doc_user_status` | Soporta canal Estudiante vs Personal, envío de 2FA por correo para directores y recepción de recaudos digitales. |
-| **Hito Evaluativo Semana 8** | `academic_period`, `calendar_event`, `class_session`, `section_enrollment` | `academic_period.duration_weeks`, `class_session.week_number`, `section_enrollment.final_grade` | `idx_event_period_dates`, `idx_session_section_status` | Estructura el ciclo lectivo en 16 semanas y permite el registro de clases semanales para el corte evaluativo unificado en semana 8. |
 
 ---
 
@@ -373,8 +368,8 @@ Cronograma detallado de hitos, jornadas y evaluaciones programadas por período 
 | `id` | INT UNSIGNED | PK, Auto-increment | Identificador único del evento |
 | `period_id` | INT UNSIGNED | FK → `academic_period.id` ON DELETE CASCADE | Período al que se circunscribe |
 | `year` | SMALLINT UNSIGNED | NOT NULL | Año del evento |
-| `category` | VARCHAR(50) | NOT NULL | Tipo de hito (ej: `Inscripción`, `Evaluación`, `Feriado`, `Corte de Notas`) |
-| `description` | VARCHAR(300) | NOT NULL | Detalle del hito (ej: `Evaluación Sumativa 1er y 2do Corte`) |
+| `category` | VARCHAR(50) | NOT NULL | Tipo de hito (ej: `Inscripción`, `Evaluación`, `Feriado`, `Cierre de Período`) |
+| `description` | VARCHAR(300) | NOT NULL | Detalle del hito (ej: `Inicio de Inscripciones Regulares`, `Cierre de Período Académico`) |
 | `start_date` | DATE | NOT NULL | Fecha de inicio |
 | `end_date` | DATE | NOT NULL | Fecha de finalización |
 | `created_at` | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP | Fecha de registro en el cronograma |
@@ -591,7 +586,7 @@ flowchart TD
         OK --> S1["Apertura de Sesión de Clase"]
         S1 --> S2["Escaneo QR Permanente del Estudiante"]
         S2 --> S3["Asiento en attendance"]
-        S3 --> E1{"Evaluación Semana 8 (Cortes 1 y 2)"}
+        S3 --> E1{"Cierre de Período y Calificación Final"}
         E1 -->|Reprueba| FL["is_dragged = true en section_enrollment"]
         FL --> BL
         E1 -->|Aprueba| AP["Promoción Académica"]
