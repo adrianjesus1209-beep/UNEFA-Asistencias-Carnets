@@ -3,9 +3,9 @@
 
 > [!NOTE]
 > **Metadatos del Documento:**
-> - **Versión Actual:** `2.1.0` (Consolidada y Verificada).
+> - **Versión Actual:** `2.1.2` (Consolidada y Verificada).
 > - **Rama de Integración:** `develop`.
-> - **Motor / Framework:** Laravel 11 (Eloquent Migrations & Schema Builder) / MySQL 8.0+ & MariaDB 10.4+.
+> - **Motor / Framework:** Laravel 12 (Eloquent Migrations & Schema Builder) / MySQL 8.0+ & MariaDB 10.4+.
 > - **Total de Tablas:** 22 tablas normalizadas en Tercera Forma Normal (3FN).
 
 ---
@@ -18,7 +18,7 @@ A continuación se detalla la línea de tiempo oficial de diseño, ajuste e inte
 | :---: | :---: | :--- | :--- |
 | **20/11/2026** | `v1.0.0` | **Creación Inicial del Esquema** | Creación y despliegue inicial de las 5 migraciones Laravel (`database/migrations/`), estructuración de las 22 tablas en 3FN, desarrollo del seeder base `UnefaInitialDataSeeder.php` y generación del script DDL [schema.sql](../../database/schema.sql). |
 | **21/11/2026** | `v2.0.0` | **Directrices Institucionales Mandatorias** | Emisión e incorporación formal de las 5 nuevas directrices operativas: adopción de QR único y permanente por usuario, carnetización independiente para múltiples roles por persona, bloqueo curricular por materias arrastradas, migración de nomenclatura "SICEU" a "Portal" con login dual y registro convencional, y fijación del hito evaluativo en Semana 8. |
-| **22/11/2026** | `v2.1.0` | **Integración y Consolidación en `develop`** | Fusión integral en la rama `develop` de Laravel 11, migraciones, seeders, vistas Blade y aplicación móvil Expo. Actualización bidireccional entre la base de datos y la Especificación de Requerimientos, resolución de inconsistencias de índices y adición de recomendaciones para observadores de eventos. |
+| **22/11/2026** | `v2.1.0` | **Integración y Consolidación en `develop`** | Fusión integral en la rama `develop` de Laravel 12, migraciones, seeders, vistas Blade y aplicación móvil Expo. Actualización bidireccional entre la base de datos y la Especificación de Requerimientos, resolución de inconsistencias de índices y adición de recomendaciones para observadores de eventos. |
 
 ---
 
@@ -687,7 +687,7 @@ Los datos iniciales del sistema se administran mediante seeders de Laravel ubica
 
 ## Reglas de Negocio y Controles Delegados al Backend
 
-En esta sección se documentan las reglas de negocio institucionales y los mecanismos de control cuya validación e integridad se encuentran deliberadamente delegados a la capa de aplicación y lógica de backend (Laravel 11). Este enfoque mantiene un esquema de base de datos ágil, escalable y con alto rendimiento transaccional, transfiriendo las validaciones complejas a la capa de servicios, observadores y peticiones de formulario:
+En esta sección se documentan las reglas de negocio institucionales y los mecanismos de control cuya validación e integridad se encuentran deliberadamente delegados a la capa de aplicación y lógica de backend (Laravel 12). Este enfoque mantiene un esquema de base de datos ágil, escalable y con alto rendimiento transaccional, transfiriendo las validaciones complejas a la capa de servicios, observadores y peticiones de formulario:
 
 ### RNB-01: Sincronización Reactiva de Materias Arrastradas (`section_enrollment` ↔ `profile`)
 - **Regla de Negocio:** El campo `is_dragged` en `section_enrollment` registra a nivel atómico qué materia específica está cursando un estudiante en condición de repitencia o arrastre. Por su parte, `has_dragged_subjects` en `profile` actúa como semáforo booleano de lectura rápida para agilizar las consultas de inscripción.
