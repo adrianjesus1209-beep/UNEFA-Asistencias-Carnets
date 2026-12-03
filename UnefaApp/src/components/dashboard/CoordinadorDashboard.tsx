@@ -3,29 +3,12 @@ import React, { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { UnefaColors } from '@/constants/theme';
 import { MetricsGrid } from './MetricsGrid';
-<<<<<<< HEAD
-
-const SUPERVISION_ITEMS = [
-  { title: 'Asistencia de docentes', val: '20 de 22 docentes en aula', badge: '91% Cumplimiento', desc: 'Registro validado en sistemas y laboratorios de computación.' },
-  { title: 'Inasistencia Estudiantil', val: '12 casos en seguimiento', badge: 'Atención requerida', desc: 'Estudiantes con más de 3 ausencias consecutivas.' },
-  { title: 'Disponibilidad de Laboratorios', val: '5 salas y laboratorios operativos', badge: '100% Funcional', desc: 'Lab Telemática, Sistemas, Redes, Física y Electrónica en uso.' },
-  { title: 'Consignación de Actas y Cortes', val: '18 de 24 actas registradas', badge: 'En progreso', desc: 'Cierre de actas parciales de evaluación continua 2026-I.' },
-];
-
-const COORD_ACTIONS = [
-  { title: 'Asignación de Carga Académica', desc: 'Distribución de horas docentes y aprobación de horarios' },
-  { title: 'Validación de Jurados de Grado', desc: 'Aprobación de Trabajos Especiales de Grado (TEG)' },
-  { title: 'Solicitudes de Cambio de Sección', desc: '5 solicitudes pendientes por cupo y compatibilidad' },
-  { title: 'Reporte al Decanato Académico', desc: 'Informe mensual de rendimiento y retención estudiantil' },
-];
-=======
 import { SupervisionBarChart } from './SupervisionBarChart';
 import {
   SUPERVISION_METRICS,
   getSupervisionSeries,
   SupervisionMetricId,
 } from '@/constants/coordinator';
->>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
 
 export function CoordinadorDashboard() {
   const [metricId, setMetricId] = useState<SupervisionMetricId>('estudiantes');

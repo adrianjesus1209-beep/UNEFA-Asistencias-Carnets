@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -109,38 +108,14 @@ export function ProfesorDashboard() {
       ? courseCards.reduce((acc, c) => acc + c.attendanceRate, 0) / courseCards.length
       : 0;
   const avgAttendance = `${avgAttendanceNum.toFixed(1)}%`;
-=======
-/** Panel docente: métricas globales calculadas de COURSES y secciones con acceso a la planilla en /actas. */
-import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
-import { UnefaColors } from '@/constants/theme';
-import { COURSES, getCourseStats } from '@/constants/attendance';
-import { MetricsGrid } from './MetricsGrid';
-
-export function ProfesorDashboard() {
-  const router = useRouter();
-  const totalStudents = COURSES.reduce((acc, c) => acc + c.students.length, 0);
-  const totalPresent = COURSES.reduce(
-    (acc, c) => acc + getCourseStats(c).present,
-    0
-  );
-  const avgAttendance = `${((totalPresent / totalStudents) * 100).toFixed(1)}%`;
->>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
 
   return (
     <View className="gap-5">
       <MetricsGrid
         items={[
-<<<<<<< HEAD
           { value: String(courseCards.length), label: 'Secciones asignadas' },
           { value: String(totalStudents), label: 'Alumnos matriculados' },
           { value: String(totalSessions ?? 0), label: 'Clases impartidas', valueColor: '#0d9488' },
-=======
-          { value: String(COURSES.length), label: 'Secciones asignadas' },
-          { value: String(totalStudents), label: 'Alumnos matriculados' },
-          { value: '32', label: 'Clases impartidas', valueColor: '#0d9488' },
->>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
           { value: avgAttendance, label: 'Asistencia promedio', valueColor: UnefaColors.green },
         ]}
       />
@@ -165,7 +140,6 @@ export function ProfesorDashboard() {
           </View>
         </View>
 
-<<<<<<< HEAD
         {loading ? (
           <View className="py-6 items-center justify-center">
             <ActivityIndicator size="small" color={UnefaColors.navy} />
@@ -189,20 +163,10 @@ export function ProfesorDashboard() {
                   <Text
                     className="text-[11px] font-black uppercase"
                     style={{ color: '#0d9488' }}>
-=======
-        {COURSES.map((course) => {
-          const stats = getCourseStats(course);
-          return (
-            <View key={course.id} className="bg-slate-50 rounded-2xl p-3.5 mb-3 border border-slate-200">
-              <View className="flex-row justify-between items-start mb-2">
-                <View>
-                  <Text className="text-[11px] font-black uppercase" style={{ color: '#0d9488' }}>
->>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
                     {course.section}
                   </Text>
                   <Text className="text-[15px] font-black text-slate-900">{course.name}</Text>
                 </View>
-<<<<<<< HEAD
                 <View
                   className="px-2 py-1 rounded-xl items-center"
                   style={{ backgroundColor: 'rgba(13, 148, 136, 0.1)' }}>
@@ -212,19 +176,10 @@ export function ProfesorDashboard() {
                   <Text className="text-[9px] font-bold" style={{ color: '#0d9488' }}>
                     Asistencia
                   </Text>
-=======
-                <View className="px-2 py-1 rounded-xl items-center"
-                  style={{ backgroundColor: 'rgba(13, 148, 136, 0.1)' }}>
-                  <Text className="text-[13px] font-black" style={{ color: '#0d9488' }}>
-                    {stats.percent}
-                  </Text>
-                  <Text className="text-[9px] font-bold" style={{ color: '#0d9488' }}>Asistencia</Text>
->>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
                 </View>
               </View>
 
               <View className="flex-row flex-wrap gap-2.5 mb-3">
-<<<<<<< HEAD
                 <Text className="text-[11px] font-semibold text-slate-500">
                   👥 {course.studentsCount} estudiantes
                 </Text>
@@ -234,11 +189,6 @@ export function ProfesorDashboard() {
                 <Text className="text-[11px] font-semibold text-slate-500">
                   📍 {course.room}
                 </Text>
-=======
-                <Text className="text-[11px] font-semibold text-slate-500">👥 {stats.total} estudiantes</Text>
-                <Text className="text-[11px] font-semibold text-slate-500">🕒 {course.schedule}</Text>
-                <Text className="text-[11px] font-semibold text-slate-500">📍 {course.room}</Text>
->>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
               </View>
 
               <View className="flex-row gap-2 pt-2.5" style={styles.courseActionBorder}>
@@ -251,13 +201,8 @@ export function ProfesorDashboard() {
                 </Pressable>
               </View>
             </View>
-<<<<<<< HEAD
           ))
         )}
-=======
-          );
-        })}
->>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
       </View>
     </View>
   );

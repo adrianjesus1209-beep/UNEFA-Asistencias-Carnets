@@ -35,14 +35,14 @@ El sistema se estructura en 5 roles jerárquicos con permisos claramente delimit
 - Apertura de sesiones de clase semanales para pase de lista presencial.
 - Escaneo directo del código QR único y permanente del carnet del estudiante mediante cámara web o móvil.
 - Registro manual y justificación documentada de inasistencias o retardos.
-- Generación de actas oficiales de asistencia por corte o período en formato PDF.
+- Generación de actas oficiales de asistencia por sección o período en formato PDF.
 - Carnet digital oficial de Docente con QR permanente.
 
 ### 5. Estudiante
 - Visualización de su carnet digital oficial con fotografía institucional y código QR único y permanente para toda su carrera.
 - Consulta de su horario de clases, asignaturas matriculadas y docentes asignados.
 - Registro de asistencia en clase mediante la presentación de su carnet QR permanente (o escaneo de sesión en modalidad bidireccional).
-- Historial de asistencias e inasistencias por asignatura y porcentaje acumulado por corte.
+- Historial de asistencias e inasistencias por asignatura y porcentaje acumulado por período.
 - Descarga de planilla de inscripción, actualización de foto de perfil y alertas sobre materias arrastradas.
 
 ---
@@ -53,7 +53,7 @@ El sistema se estructura en 5 roles jerárquicos con permisos claramente delimit
 - **Portal Institucional y Login Separado:** Sustitución formal del término "SICEU" por la denominación oficial **"Portal"**. Separación de interfaces de ingreso en dos canales diferenciados: **Login para Estudiantes** (ingreso por Cédula o Correo y Contraseña) y **Login para Personal / Docente** (con solicitud de código 2FA de 6 dígitos en caso de Director).
 - **Doble Factor (2FA):** Al ingresar usuario y contraseña válidos para el rol Director, el servidor genera un código aleatorio de 6 dígitos con 10 minutos de vigencia, lo guarda en la tabla `verification_code` y lo despacha al correo institucional registrado. Se dispone de una vista limpia en Blade para ingresar dicho código antes de expedir la sesión.
 - **Clave Secundaria Única:** PIN de seguridad cifrado (`security_pin_hash`) en `user_account` requerido al Director para autorizar cambios sensibles (asignar coordinadores, validar periodos).
-- **Protección contra ataques:** Bloqueo por fuerza bruta tras 10 intentos fallidos en una ventana de 15 minutos registrado en `failed_attempt`. Tokens CSRF obligatorios provistos por Laravel en todos los formularios POST de Blade. Cierre automático de sesión por inactividad tras 10 minutos.
+- **Protección contra ataques:** Bloqueo por fuerza bruta tras 5 intentos fallidos en una ventana de 15 minutos registrado en `failed_attempt`. Tokens CSRF obligatorios provistos por Laravel en todos los formularios POST de Blade. Cierre automático de sesión por inactividad tras 15 minutos.
 - **Preguntas de Seguridad:** Validación estricta que admite obligatoriamente entre 4 y 16 caracteres de respuesta (mínimo 4, máximo 16). La regla se valida en el formulario y en el servidor antes de aplicar el algoritmo de hash Bcrypt.
 - **Manejo para la App Móvil:** Autenticación mediante tokens de sesión segura enviados en la cabecera HTTP `Authorization: Bearer` consumiendo la API REST de Laravel 11.
 - **Registro Convencional de Usuarios:** Creación institucional directa de cuenta universitaria con selección de programa académico, datos civiles y carga de recaudos, reemplazando el esquema de preinscripción CINU. Asignación inmediata del `qr_token` permanente en `user_account`.
@@ -83,7 +83,7 @@ El módulo opera mediante el **código QR único y permanente** de cada usuario 
 - Registro del método utilizado: `QR` o `Manual` (con observaciones del docente en caso de contingencia).
 
 ### MÓDULO 4: GESTIÓN ACADÉMICA Y HORARIOS
-- **Periodos Académicos:** Control de fechas de inicio, corte y fin de período en `academic_period` con duración estándar de 16 semanas lectivas.
+- **Periodos Académicos:** Control de fechas de inicio y fin de período en `academic_period` con duración estándar de 16 semanas lectivas.
 - **Malla Curricular y Prelaciones:** Registro de asignaturas (`subject`), unidades de crédito, semestre y matriz relacional de prerrequisitos en `course_prerequisite`.
 - **Control de Materias Arrastradas (Regla Estricta de Bloqueo):** Si un estudiante reprueba una asignatura (`section_enrollment.status = 'Failed'` o `is_dragged = true`), se activa la bandera `profile.has_dragged_subjects = true`. El sistema **bloquea de forma inmediata su avance formal de semestre (`current_semester + 1`)** y restringe la inscripción de materias superiores hasta que repita y apruebe la materia adeudada.
 - **Matriz de Horarios:** Asignación visual de aulas, días de la semana y bloques de horas por sección en `section`.
@@ -93,8 +93,6 @@ El módulo opera mediante el **código QR único y permanente** de cada usuario 
 - **Actas de Asistencia Oficiales:** Generación automatizada en PDF institucional con lista de alumnos, porcentajes de asistencia y firmas digitales del docente y coordinador.
 - **Bitácora de Auditoría:** Registro automático de cada acción sensible (inicios de sesión, modificaciones de notas/asistencias, emisión de carnets) en `audit_log` con IP (IPv4/IPv6), fecha y usuario.
 - **Respaldos Automáticos Rutinarios:** Tarea programada semanalmente mediante Laravel Console / Artisan que ejecuta un volcado completo de la base de datos (.SQL) en `storage/app/backups/backup_unefa_YYYYMMDD_HHMMSS.sql`.
-- **Cronograma de Evaluación (Hito Semana 8):** Incorporación en el calendario de la evaluación conjunta del **1er y 2do corte en la Semana 8** del período lectivo (iniciando la semana 7 el 22/11/2026), gestionada a través de `academic_period`, `calendar_event` y `class_session` (`week_number`).
-
 ---
 
 ## 3. TAREAS ASIGNADAS POR DEPARTAMENTO
@@ -154,7 +152,7 @@ El módulo opera mediante el **código QR único y permanente** de cada usuario 
 | **POST** | `/api/attendance/manual` | Asentar o justificar asistencia manualmente por parte del docente con observaciones. |
 | **GET** | `/api/attendance/history` | Lista y porcentaje de asistencias acumuladas por materia y sección. |
 | **GET** | `/api/reports/attendance-pdf` | Descarga del acta oficial de asistencia del corte en formato PDF. |
-
+| **GET** | `/api/reports/attendance-pdf` | Descarga del acta oficial de asistencia del período en formato PDF. |
 ### DEPARTAMENTO DE BASE DE DATOS
 1. Mantener y administrar el esquema relacional normalizado en 3FN estructurado en 22 tablas en las migraciones de Laravel (`database/migrations/`).
 2. Garantizar que `user_account.qr_token` permanezca como identificador único y permanente por usuario, sin tablas auxiliares de QR temporal.
@@ -166,4 +164,4 @@ El módulo opera mediante el **código QR único y permanente** de cada usuario 
 ### DEPARTAMENTO DE DOCUMENTACIÓN
 1. Mantener este documento y la [documentación de base de datos](../Base%20de%20datos/documentacion-base-de-datos.md) sincronizados con la rama `develop` y las directrices del 21/11/2026.
 2. Elaborar y actualizar los diagramas de casos de uso y entidad-relación reflejando el QR permanente, múltiples carnets y el bloqueo por materias arrastradas.
-3. Consignar manuales de usuario y evidencias técnicas requeridas para la **evaluación sumativa de cortes 1 y 2 en la Semana 8**.
+3. Consignar manuales de usuario y evidencias técnicas requeridas.

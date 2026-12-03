@@ -8,7 +8,6 @@ use App\DAO\Contracts\ProfileDAOInterface;
 use App\DAO\Contracts\RoleDAOInterface;
 use App\DAO\Contracts\UserAccountDAOInterface;
 use App\Http\Requests\RegisterRequest;
-use App\Services\SecurityTokenService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -21,7 +20,6 @@ class RegisterController extends Controller
         private readonly CareerDAOInterface $careerDAO,
         private readonly RoleDAOInterface $roleDAO,
         private readonly AuditLogDAOInterface $auditLogDAO,
-        private readonly SecurityTokenService $securityTokens,
     ) {}
 
     public function __invoke(RegisterRequest $request): RedirectResponse
@@ -109,8 +107,6 @@ class RegisterController extends Controller
                 }
 
                 $this->roleDAO->assignRoleToUser((int) $user->id, (int) $studentRoleId, true);
-
-                $this->securityTokens->issue($user);
 
                 return $user;
             });
