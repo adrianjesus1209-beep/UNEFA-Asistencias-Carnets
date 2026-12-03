@@ -303,22 +303,35 @@ erDiagram
 
 | Método | Endpoint | Nombre | Descripción | Autenticación |
 | :---: | :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/health` | `api.health.public` | Health check público (`ok`, `time`, `version: 1.0.0`). | Pública |
 | `POST` | `/api/v1/auth/login` | `api.login` | Valida credenciales (`login` o `nacionalidad`+`cedula`, `password`, `device_name`) y emite token Bearer Sanctum (TTL 12 h). | Pública (Rate limit 5 intentos / 15 min) |
 | `POST` | `/api/v1/auth/logout` | `api.logout` | Revoca el token Sanctum actual y registra `API_LOGOUT` en `audit_log`. | `auth:sanctum`, `active.user` |
-| `GET` | `/api/v1/me` | `api.me` | Retorna el usuario autenticado con `profile.career` y roles activos (`is_active = 1`). | `auth:sanctum`, `active.user` |
+| `POST` | `/api/v1/auth/change-password` | `api.auth.change_password` | Actualiza la contraseña verificando `current_password` (`PasswordController@update`). | `auth:sanctum`, `active.user` |
+| `GET` | `/api/v1/me` | `api.me` | Retorna usuario autenticado, `profile.career`, roles activos y datos móviles si tiene rol `Student`. | `auth:sanctum`, `active.user` |
 | `GET` | `/api/v1/user` | `api.user` | Retorna el modelo `UserAccount` autenticado (campos ocultos protegidos). | `auth:sanctum`, `active.user` |
 | `GET` | `/api/v1/ping` | `api.ping` | Verificación de salud y validez del token Sanctum. | `auth:sanctum`, `active.user` |
+| `POST` | `/api/v1/student/carnet-photo` | `api.student.carnet.photo` | Subida y rotación de foto de carnet (`StudentController@storeCarnetPhoto`). | `auth:sanctum`, `active.user` |
+| `GET` | `/api/v1/student/attendances` | `api.student.attendances` | Resumen de asistencias del estudiante (`StudentAttendanceController@index`). | `auth:sanctum`, `active.user` |
+| `GET` | `/api/v1/student/sections/{sectionId}/attendance` | `api.student.section.attendance` | Historial de asistencia por sección (`StudentDashboardService`). | `auth:sanctum`, `active.user` |
+| `GET` | `/api/v1/teacher/courses` | `api.teacher.courses` | Secciones del docente en el período activo, inscritos y sesiones (`TeacherController@coursesApi`). | `auth:sanctum`, `active.user` |
+| `POST` | `/api/v1/teacher/attendance` | `api.teacher.attendance.store` | Registro de asistencia `QR` o `Manual` en sesión abierta/autoabierta (`TeacherController@storeAttendanceApi`). | `auth:sanctum`, `active.user` |
+| `GET` | `/api/v1/director/dashboard` | `api.director.dashboard` | Métricas globales, carreras y accesos QR (`DirectorController@summary`). | `auth:sanctum`, `active.user` |
+| `GET` | `/api/v1/director/audit-logs` | `api.director.audit_logs` | Consulta paginada y filtrada de `audit_log` (`DirectorController@auditLogs`). | `auth:sanctum`, `active.user` |
+| `POST` | `/api/v1/director/coordinators` | `api.director.coordinators.store` | Alta de coordinador (`DirectorController@storeCoordinator`). | `auth:sanctum`, `active.user` |
+| `POST` | `/api/v1/director/coordinators/{id}/activate` | `api.director.coordinators.activate` | Activación de coordinador (`DirectorController@activateCoordinator`). | `auth:sanctum`, `active.user` |
+| `POST` | `/api/v1/director/coordinators/{id}/deactivate` | `api.director.coordinators.deactivate` | Desactivación de coordinador (`DirectorController@deactivateCoordinator`). | `auth:sanctum`, `active.user` |
+| `POST` | `/api/v1/director/careers` | `api.director.careers.store` | Creación de carrera (`DirectorController@storeCareer`). | `auth:sanctum`, `active.user` |
+| `POST` | `/api/v1/director/careers/assign-coordinator` | `api.director.careers.assign_coordinator` | Asignar o remover coordinador de carrera (`DirectorController@assignCoordinatorApi`). | `auth:sanctum`, `active.user` |
 
 ### 5.3 Endpoints Planificados en Requerimientos (Pendientes de Implementación en `routes/api.php`)
 
 | Método | Endpoint Especificado | Propósito | Estado en `origin/Backend` |
 | :---: | :--- | :--- | :---: |
-| `POST` | `/api/auth/verify-2fa` | Validación de código OTP de 6 dígitos (Director) contra `verification_code`. | Pendiente |
-| `POST` | `/api/auth/register` | Registro de cuenta vía API móvil asignando `qr_token` permanente. | Pendiente (existe vía web) |
-| `PUT` | `/api/users/security-pin` | Gestión/reseteo de `security_pin_hash` del Director. | Pendiente |
-| `GET` | `/api/credentials/my-cards` y `/api/student/id-card` | Listado de carnets multi-rol y datos del carnet digital CR80. | Pendiente |
-| `POST` | `/api/attendance/sessions`, `/api/attendance/scan`, `/api/attendance/manual` | Apertura de sesiones de clase, escaneo QR y registro manual/justificado. | Pendiente |
-| `GET` | `/api/attendance/history` y `/api/reports/attendance-pdf` | Historial acumulado y emisión de Actas de Asistencia en PDF. | Pendiente |
+| `POST` | `/api/v1/auth/verify-2fa` | Validación de código OTP de 6 dígitos (Director) contra `verification_code`. | Pendiente |
+| `POST` | `/api/v1/auth/register` | Registro de cuenta vía API móvil asignando `qr_token` permanente. | Pendiente (existe vía web) |
+| `PUT` | `/api/v1/users/security-pin` | Gestión/reseteo de `security_pin_hash` del Director. | Pendiente |
+| `GET` | `/api/v1/credentials/my-cards` y `/api/v1/student/id-card` | Listado de carnets multi-rol y datos del carnet digital CR80. | Pendiente |
+| `GET` | `/api/v1/reports/attendance-pdf` | Emisión de Actas de Asistencia oficiales en PDF. | Pendiente |
 
 ### 5.4 Diagrama de Secuencia — Flujo Crítico 1: Autenticación Web y Móvil (`AuthService` + Sanctum)
 

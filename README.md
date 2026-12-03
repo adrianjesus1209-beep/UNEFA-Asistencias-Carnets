@@ -21,7 +21,7 @@ Sistema universitario para la gestion, carnetizacion digital con codigo QR y con
   - Nestor Marquina
   - Reyli Gonzales
 - **Rama en GitHub:** Backend
-- **Responsabilidad:** Logica del servidor (PHP nativo), modelos, controladores, autenticacion, control de sesiones, endpoints y validaciones.
+- **Responsabilidad:** Logica del servidor (Laravel 12 / PHP 8.2+ y Sanctum), arquitectura DAO/Services, modelos, controladores, autenticacion, control de sesiones, endpoints API REST (`/api/v1`) y validaciones.
 
 ---
 
@@ -35,7 +35,7 @@ Sistema universitario para la gestion, carnetizacion digital con codigo QR y con
   - Ismael Maestre
   - Jesus Parra
 - **Rama en GitHub:** Frontend
-- **Responsabilidad:** Vistas web y movil (HTML, CSS, JavaScript, React), diseño responsivo, interfaz del carnet digital y lector de codigos QR.
+- **Responsabilidad:** Vistas web (Laravel Blade, Tailwind CSS, JavaScript) en `UnefaWeb` y aplicacion movil (Expo React Native, NativeWind) en `UnefaApp`, diseño responsivo, interfaz del carnet digital y lector de codigos QR.
 
 ---
 
