@@ -13,6 +13,7 @@ use App\Support\AuthMessages;
 use App\Support\Sanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -164,7 +165,7 @@ class TeacherController extends Controller
                 ->orderBy('id')
                 ->get();
 
-            $latestSession = $sessions->last();
+            $activeSession = $sessions->where('status', 'Open')->last() ?? $sessions->last();
             $sessionIds = $sessions->pluck('id')->all();
 
             $attendanceRows = empty($sessionIds)
@@ -182,7 +183,7 @@ class TeacherController extends Controller
 
             $studentsPayload = $enrolledStudents->map(function ($st) use (
                 $sessions,
-                $latestSession,
+                $activeSession,
                 $attendanceRows,
                 &$totalPresentCourse,
                 &$totalLateCourse,
@@ -191,7 +192,7 @@ class TeacherController extends Controller
             ) {
                 $stRecords = $attendanceRows->where('student_id', $st->student_id);
 
-                $history = $sessions->map(function ($ses) use ($stRecords) {
+                $history = $sessions->sortByDesc('session_date')->sortByDesc('id')->map(function ($ses) use ($stRecords) {
                     $rec = $stRecords->firstWhere('session_id', $ses->id);
                     $status = $rec->attendance_status ?? 'Absent';
 
@@ -203,7 +204,9 @@ class TeacherController extends Controller
                         'attendance_status'   => (string) $status,
                         'registration_method' => $rec->registration_method ?? null,
                         'observation'         => $rec->observation ?? null,
-                        'recorded_at'         => $rec->recorded_at ?? null,
+                        'recorded_at'         => $rec && $rec->recorded_at
+                            ? Carbon::parse($rec->recorded_at)->toIso8601String()
+                            : null,
                     ];
                 })->values()->all();
 
@@ -217,11 +220,18 @@ class TeacherController extends Controller
                 $totalExcusedCourse += $excusedCount;
                 $totalAbsentCourse += $absentCount;
 
-                $latestRecord = $latestSession
-                    ? collect($history)->firstWhere('session_id', $latestSession->id)
+                $latestRecord = $activeSession
+                    ? collect($history)->firstWhere('session_id', $activeSession->id)
                     : null;
 
-                $rawStatus = $latestRecord['attendance_status'] ?? 'Absent';
+                $mostRecentRecorded = $stRecords->first();
+                $rawStatus = $latestRecord['attendance_status']
+                    ?? ($mostRecentRecorded->attendance_status ?? 'Absent');
+
+                $recordedAtIso = $latestRecord['recorded_at']
+                    ?? ($mostRecentRecorded && $mostRecentRecorded->recorded_at
+                        ? Carbon::parse($mostRecentRecorded->recorded_at)->toIso8601String()
+                        : null);
 
                 $fullName = trim(implode(' ', array_filter([
                     $st->first_name,
@@ -235,10 +245,15 @@ class TeacherController extends Controller
                     'qr_token'            => (string) ($st->qr_token ?? ''),
                     'name'                => $fullName !== '' ? $fullName : 'Estudiante',
                     'cedula'              => strtoupper((string) ($st->id_type ?? 'V')) . '-' . (string) ($st->id_number ?? ''),
-                    'status'              => $rawStatus === 'Present' ? 'asistente' : 'inasistente',
+                    'status'              => in_array($rawStatus, ['Present', 'Late', 'Excused'], true)
+                        ? 'asistente'
+                        : 'inasistente',
                     'attendance_status'   => (string) $rawStatus,
-                    'registration_method' => $latestRecord['registration_method'] ?? null,
-                    'observation'         => $latestRecord['observation'] ?? null,
+                    'registration_method' => $latestRecord['registration_method']
+                        ?? ($mostRecentRecorded->registration_method ?? null),
+                    'observation'         => $latestRecord['observation']
+                        ?? ($mostRecentRecorded->observation ?? null),
+                    'recorded_at'         => $recordedAtIso,
                     'present_count'       => (int) $presentCount,
                     'late_count'          => (int) $lateCount,
                     'excused_count'       => (int) $excusedCount,
@@ -262,7 +277,7 @@ class TeacherController extends Controller
                 'room'            => (string) $sec->classroom,
                 'schedule'        => $this->formatSchedule($sec),
                 'sessions_count'  => $sessions->count(),
-                'open_session_id' => optional($sessions->firstWhere('status', 'Open'))->id ?? optional($latestSession)->id,
+                'open_session_id' => $activeSession ? (int) $activeSession->id : null,
                 'students_count'  => count($studentsPayload),
                 'total_present'   => (int) $totalPresentCourse,
                 'total_late'      => (int) $totalLateCourse,
@@ -294,6 +309,8 @@ class TeacherController extends Controller
             'registration_method' => ['required', 'in:QR,Manual'],
             'observation'         => ['nullable', 'string', 'max:255'],
             'session_id'          => ['nullable', 'integer'],
+            'session_date'        => ['nullable', 'date_format:Y-m-d'],
+            'week_number'         => ['nullable', 'integer', 'min:1', 'max:52'],
         ]);
 
         $teacherId = (int) $user->id;
@@ -351,7 +368,11 @@ class TeacherController extends Controller
             return response()->json(['message' => 'El estudiante no está inscrito en esta sección.'], 422);
         }
 
+        $targetDate = $validated['session_date'] ?? now()->toDateString();
+        $targetWeek = $validated['week_number'] ?? null;
+
         $session = null;
+
         if (!empty($validated['session_id'])) {
             $session = DB::table('class_session')
                 ->where('id', $validated['session_id'])
@@ -363,7 +384,7 @@ class TeacherController extends Controller
             $session = DB::table('class_session')
                 ->where('section_id', $section->id)
                 ->where('period_id', $period->id)
-                ->where('session_date', now()->toDateString())
+                ->where('session_date', $targetDate)
                 ->orderByDesc('id')
                 ->first();
         }
@@ -373,19 +394,28 @@ class TeacherController extends Controller
                 'section_id'        => $section->id,
                 'period_id'         => $period->id,
                 'opened_by_id'      => $teacherId,
-                'session_date'      => now()->toDateString(),
+                'session_date'      => $targetDate,
                 'start_time'        => $section->start_time,
                 'end_time'          => $section->end_time,
                 'tolerance_minutes' => $section->tolerance_minutes ?? 15,
                 'session_type'      => 'Regular',
+                'week_number'       => $targetWeek,
                 'status'            => 'Open',
+                'created_at'        => now(),
             ]);
             $session = DB::table('class_session')->where('id', $newId)->first();
+        } elseif ($targetWeek !== null && (int) ($session->week_number ?? 0) !== (int) $targetWeek) {
+            DB::table('class_session')
+                ->where('id', $session->id)
+                ->update(['week_number' => $targetWeek]);
+            $session = DB::table('class_session')->where('id', $session->id)->first();
         }
 
         $finalStatus = $validated['registration_method'] === 'QR'
             ? 'Present'
             : $validated['attendance_status'];
+
+        $now = now();
 
         DB::table('attendance')->updateOrInsert(
             [
@@ -397,14 +427,19 @@ class TeacherController extends Controller
                 'attendance_status'   => $finalStatus,
                 'registration_method' => $validated['registration_method'],
                 'observation'         => $validated['observation'] ?? null,
-                'recorded_at'         => now(),
+                'recorded_at'         => $now,
             ]
         );
 
         return response()->json([
-            'ok'      => true,
-            'status'  => $finalStatus,
-            'message' => 'Asistencia guardada en la base de datos.',
+            'ok'           => true,
+            'session_id'   => (int) $session->id,
+            'session_date' => (string) $session->session_date,
+            'week_number'  => $session->week_number !== null ? (int) $session->week_number : null,
+            'student_id'   => (int) $studentId,
+            'status'       => $finalStatus,
+            'recorded_at'  => $now->toIso8601String(),
+            'message'      => 'Asistencia guardada en la base de datos.',
         ]);
     }
 

@@ -1,13 +1,6 @@
-<<<<<<< HEAD
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { ChevronDown, ChevronUp, Users, GraduationCap, Layers } from 'lucide-react-native';
-=======
-/** Panel directivo: métricas del núcleo, asistencia por facultad con barras y acciones estratégicas. */
-import React from 'react';
-import { View, Text } from 'react-native';
-import { Building2, QrCode, Users, ShieldCheck } from 'lucide-react-native';
->>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
 import { UnefaColors } from '@/constants/theme';
 import { MetricsGrid } from './MetricsGrid';
 import {
@@ -17,34 +10,17 @@ import {
   getDirectorDashboard,
 } from '@/services/director';
 
-<<<<<<< HEAD
 function getSemStudents(sem: DirectorSemesterBreakdown): number {
   return Number(sem.students ?? sem.estudiantes ?? 0);
 }
-=======
-const FACULTIES = [
-  { fac: 'Facultad de Ingeniería', rate: '96.2%', pct: 96 },
-  { fac: 'Facultad de Ciencias Sociales', rate: '93.5%', pct: 93 },
-  { fac: 'Técnico Superior Universitario', rate: '95.0%', pct: 95 },
-];
->>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
 
 function getSemTeachers(sem: DirectorSemesterBreakdown): number {
   return Number(sem.teachers ?? sem.profesores ?? 0);
 }
 
-<<<<<<< HEAD
 function getSemSections(sem: DirectorSemesterBreakdown): number {
   return Number(sem.sections ?? sem.secciones ?? 0);
 }
-=======
-const DIRECTOR_ACTIONS = [
-  { title: 'Reporte al Vicerrectorado Académico', desc: 'Consolidado de auditoría semestral y rendimiento de núcleos' },
-  { title: 'Auditoría Integral del Portal', desc: 'Supervisión de actas de grado y récord académico nacional' },
-  { title: 'Plan Soberanía y Defensa 2026', desc: 'Seguimiento de convenios tecnológicos con la FANB' },
-  { title: 'Aprobación de cupos de ingreso 2026-II', desc: 'Planificación de cupos para nuevos estudiantes' },
-];
->>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
 
 export function DirectorDashboard() {
   const [data, setData] = useState<DirectorDashboardPayload | null>(null);

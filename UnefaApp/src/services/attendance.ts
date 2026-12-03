@@ -1,12 +1,67 @@
+import * as SecureStore from 'expo-secure-store';
 import { apiRequest } from './api';
-import { getToken } from './tokenStorage';
+
+const ATTENDANCE_LOCKS_KEY = 'unefa_attendance_locks_v1';
+const LOCK_DURATION_MS = 24 * 60 * 60 * 1000;
+
+export interface AttendanceHistoryEntry {
+  session_id: number;
+  week_number?: number | null;
+  session_date: string;
+  session_status?: string | null;
+  attendance_status: 'Present' | 'Late' | 'Absent' | 'Excused' | string;
+  registration_method?: 'QR' | 'Manual' | string | null;
+  observation?: string | null;
+  recorded_at?: string | null;
+}
+
+export interface TeacherCourseStudent {
+  id: number;
+  qr_token: string;
+  name: string;
+  cedula: string;
+  status: 'asistente' | 'inasistente';
+  attendance_status?: string;
+  registration_method?: string | null;
+  observation?: string | null;
+  recorded_at?: string | null;
+  present_count?: number;
+  late_count?: number;
+  excused_count?: number;
+  absent_count?: number;
+  total_sessions?: number;
+  history?: AttendanceHistoryEntry[];
+}
+
+export interface TeacherCourse {
+  id: number;
+  section: string;
+  name: string;
+  subject_code: string;
+  room: string;
+  schedule: string;
+  sessions_count: number;
+  open_session_id?: number | null;
+  students_count: number;
+  total_present: number;
+  total_late: number;
+  total_excused: number;
+  total_absent: number;
+  attendance_rate: number;
+  students: TeacherCourseStudent[];
+}
+
+export interface TeacherCoursesResponse {
+  courses: TeacherCourse[];
+  total_sessions: number;
+}
 
 export interface AttendanceSummary {
-  global_percentage?: number | null;
-  attended_hours?: number | null;
-  total_hours?: number | null;
-  solvent_subjects?: number | null;
-  critical_absences?: number | null;
+  global_percentage: number;
+  attended_hours: number;
+  total_hours: number;
+  solvent_subjects: number;
+  critical_absences: number;
 }
 
 export interface StudentEnrollmentAttendance {
@@ -15,39 +70,244 @@ export interface StudentEnrollmentAttendance {
   subject_name: string;
   teacher_name: string;
   classroom?: string | null;
-  attendance_percentage?: number | string | null;
-  attended_sessions?: number | null;
-  total_sessions?: number | null;
-  attended_hours?: number | null;
-  total_hours?: number | null;
+  attended_sessions: number;
+  total_sessions: number;
+  attendance_percentage: number;
 }
 
-export interface StudentAttendanceResponse {
-  summary?: AttendanceSummary;
-  enrollments?: StudentEnrollmentAttendance[];
-  data?: StudentEnrollmentAttendance[];
-}
-
-export async function getStudentAttendances(): Promise<{
-  summary: AttendanceSummary | null;
+export interface StudentAttendancesResponse {
+  summary: AttendanceSummary;
   enrollments: StudentEnrollmentAttendance[];
-}> {
-  const token = await getToken();
-  if (!token) {
-    return { summary: null, enrollments: [] };
+}
+
+export interface MarkAttendancePayload {
+  sectionId: number;
+  studentId?: number;
+  qrCode?: string;
+  attendanceStatus: 'Present' | 'Late' | 'Absent' | 'Excused';
+  registrationMethod: 'QR' | 'Manual';
+  observation?: string;
+  sessionId?: number | null;
+  sessionDate?: string;
+  weekNumber?: number;
+}
+
+export interface MarkAttendanceResponse {
+  ok: boolean;
+  session_id?: number;
+  student_id?: number;
+  status: string;
+  recorded_at?: string;
+  message: string;
+}
+
+export async function getTeacherCoursesWithMeta(): Promise<TeacherCoursesResponse> {
+  return apiRequest<TeacherCoursesResponse>('/api/v1/teacher/courses', {
+    method: 'GET',
+  });
+}
+
+export async function getTeacherCourses(): Promise<TeacherCourse[]> {
+  const data = await getTeacherCoursesWithMeta();
+  return Array.isArray(data?.courses) ? data.courses : [];
+}
+
+export async function getStudentAttendances(): Promise<StudentAttendancesResponse> {
+  try {
+    const data = await apiRequest<StudentAttendancesResponse>(
+      '/api/v1/student/attendances',
+      { method: 'GET' },
+    );
+    return {
+      summary: data?.summary ?? {
+        global_percentage: 0,
+        attended_hours: 0,
+        total_hours: 0,
+        solvent_subjects: 0,
+        critical_absences: 0,
+      },
+      enrollments: Array.isArray(data?.enrollments) ? data.enrollments : [],
+    };
+  } catch {
+    return {
+      summary: {
+        global_percentage: 0,
+        attended_hours: 0,
+        total_hours: 0,
+        solvent_subjects: 0,
+        critical_absences: 0,
+      },
+      enrollments: [],
+    };
+  }
+}
+
+export async function markAttendance(
+  payload: MarkAttendancePayload,
+): Promise<MarkAttendanceResponse> {
+  return apiRequest<MarkAttendanceResponse>('/api/v1/teacher/attendance', {
+    method: 'POST',
+    body: JSON.stringify({
+      section_id: payload.sectionId,
+      student_id: payload.studentId ?? null,
+      qr_code: payload.qrCode ?? null,
+      attendance_status: payload.attendanceStatus,
+      registration_method: payload.registrationMethod,
+      observation: payload.observation ?? null,
+      session_id: payload.sessionId ?? null,
+      session_date: payload.sessionDate ?? null,
+      week_number: payload.weekNumber ?? null,
+    }),
+  });
+}
+
+export async function markStudentAttendanceManual(params: {
+  sectionId: number;
+  studentId: number;
+  attendanceStatus: 'Present' | 'Late' | 'Absent' | 'Excused';
+  observation?: string;
+  sessionId?: number | null;
+  sessionDate?: string;
+  weekNumber?: number;
+}): Promise<MarkAttendanceResponse> {
+  return markAttendance({
+    sectionId: params.sectionId,
+    studentId: params.studentId,
+    attendanceStatus: params.attendanceStatus,
+    registrationMethod: 'Manual',
+    observation: params.observation,
+    sessionId: params.sessionId ?? null,
+    sessionDate: params.sessionDate,
+    weekNumber: params.weekNumber,
+  });
+}
+
+export async function markStudentAttendanceQr(params: {
+  sectionId: number;
+  qrCode: string;
+  observation?: string;
+  sessionId?: number | null;
+  sessionDate?: string;
+  weekNumber?: number;
+}): Promise<MarkAttendanceResponse> {
+  return markAttendance({
+    sectionId: params.sectionId,
+    qrCode: params.qrCode,
+    attendanceStatus: 'Present',
+    registrationMethod: 'QR',
+    observation: params.observation,
+    sessionId: params.sessionId ?? null,
+    sessionDate: params.sessionDate,
+    weekNumber: params.weekNumber,
+  });
+}
+
+function lockKey(sectionId: number, studentId: number): string {
+  return `${sectionId}:${studentId}`;
+}
+
+export async function getAttendanceLocks(): Promise<Record<string, number>> {
+  try {
+    const raw = await SecureStore.getItemAsync(ATTENDANCE_LOCKS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+
+    const now = Date.now();
+    const cleaned: Record<string, number> = {};
+    for (const [k, exp] of Object.entries(parsed)) {
+      if (typeof exp === 'number' && exp > now) {
+        cleaned[k] = exp;
+      }
+    }
+    return cleaned;
+  } catch {
+    return {};
+  }
+}
+
+export async function setStudent24hLock(
+  sectionId: number,
+  studentId: number,
+  recordedAtIso?: string,
+): Promise<number> {
+  const baseMs = recordedAtIso ? Date.parse(recordedAtIso) : Date.now();
+  const safeBase = Number.isFinite(baseMs) ? baseMs : Date.now();
+  const expiry = safeBase + LOCK_DURATION_MS;
+
+  const current = await getAttendanceLocks();
+  current[lockKey(sectionId, studentId)] = expiry;
+
+  try {
+    await SecureStore.setItemAsync(ATTENDANCE_LOCKS_KEY, JSON.stringify(current));
+  } catch {
+    // Ignorar fallo de escritura en SecureStore si el estado en memoria ya está actualizado
   }
 
-  const response = await apiRequest<StudentAttendanceResponse>(
-    '/api/v1/student/attendances',
-    {
-      method: 'GET',
-      token,
-    },
-  );
+  return expiry;
+}
 
-  const list = response.enrollments ?? response.data ?? [];
-  return {
-    summary: response.summary ?? null,
-    enrollments: list,
-  };
+export function getStudentLockExpiry(
+  sectionId: number,
+  student: TeacherCourseStudent,
+  locks: Record<string, number>,
+  nowMs: number = Date.now(),
+): number | null {
+  const candidates: number[] = [];
+
+  if (student.recorded_at) {
+    const dbMs = Date.parse(student.recorded_at);
+    if (Number.isFinite(dbMs)) {
+      candidates.push(dbMs + LOCK_DURATION_MS);
+    }
+  }
+
+  const localExp = locks[lockKey(sectionId, student.id)];
+  if (typeof localExp === 'number' && Number.isFinite(localExp)) {
+    candidates.push(localExp);
+  }
+
+  const maxExp = candidates.length > 0 ? Math.max(...candidates) : 0;
+  return maxExp > nowMs ? maxExp : null;
+}
+
+export function formatRemainingLock(
+  expiryMs: number,
+  nowMs: number = Date.now(),
+): string {
+  const diffMs = Math.max(0, expiryMs - nowMs);
+  const totalMinutes = Math.ceil(diffMs / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`;
+  }
+  return `${minutes}m`;
+}
+
+export interface CreateSessionPayload {
+  sectionId: number;
+  sessionDate: string;
+  weekNumber?: number;
+}
+
+export interface CreateSessionResponse {
+  ok: boolean;
+  session_id: number;
+  session_date: string;
+  week_number?: number | null;
+  message: string;
+}
+
+export async function createClassSession(
+  payload: CreateSessionPayload,
+): Promise<CreateSessionResponse> {
+  return apiRequest<CreateSessionResponse>('/api/v1/teacher/sessions', {
+    method: 'POST',
+    body: JSON.stringify({
+      section_id: payload.sectionId,
+      session_date: payload.sessionDate,
+      week_number: payload.weekNumber ?? null,
+    }),
+  });
 }

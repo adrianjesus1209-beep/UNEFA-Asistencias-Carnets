@@ -1,7 +1,8 @@
 // src/services/api.ts
 import Constants from 'expo-constants';
+import { getToken } from './tokenStorage';
 
-const FALLBACK_URL = 'http://192.168.0.151:8000';
+const FALLBACK_URL = 'http://192.168.1.151:8000';
 
 export const API_URL: string =
   process.env.EXPO_PUBLIC_API_URL ??
@@ -20,6 +21,7 @@ export async function apiRequest<T>(
   { method = 'GET', body, token, headers = {} }: RequestOptions = {},
 ): Promise<T> {
   const url = `${API_URL}${path.startsWith('/') ? path : `/${path}`}`;
+  const effectiveToken = token === undefined ? await getToken() : token;
 
   const finalHeaders: Record<string, string> = {
     Accept: 'application/json',
@@ -27,8 +29,8 @@ export async function apiRequest<T>(
     ...headers,
   };
 
-  if (token) {
-    finalHeaders.Authorization = `Bearer ${token}`;
+  if (effectiveToken) {
+    finalHeaders.Authorization = `Bearer ${effectiveToken}`;
   }
 
   const serializedBody =

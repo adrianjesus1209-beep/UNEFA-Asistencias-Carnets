@@ -1,13 +1,7 @@
-<<<<<<< HEAD
 import React, { useEffect, useState } from 'react';
 import { View, Text, Modal, Pressable, ActivityIndicator } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { QrCode, X } from 'lucide-react-native';
-=======
-/** Modal de prueba que solicita permiso de cámara para escanear QR sin activar la cámara real. */
-import React from 'react';
-import { View, Text, Modal, Pressable } from 'react-native';
->>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
 import { UnefaColors } from '@/constants/theme';
 
 interface QrModalProps {

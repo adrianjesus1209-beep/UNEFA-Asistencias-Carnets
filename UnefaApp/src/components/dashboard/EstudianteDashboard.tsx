@@ -238,11 +238,7 @@ export function EstudianteDashboard({ user, onPressSubject }: EstudianteDashboar
                   {user.username || 'SIN-USUARIO'}
                 </Text>
                 <Text className="text-[8px] font-bold text-slate-400 font-mono">
-<<<<<<< HEAD
                   MAT: {credentialNumber}
-=======
-                  MAT: 2022-04921-UNEFA
->>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
                 </Text>
               </View>
             </View>
