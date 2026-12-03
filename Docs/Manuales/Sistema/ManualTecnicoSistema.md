@@ -299,41 +299,11 @@ erDiagram
 | `POST` | `/dashboard/director/coordinadores` | `dashboard.director.coordinadores.assign` | `DirectorController@assignCoordinator` | `auth`, `active.user`, `role:Director,Super Administrator` |
 | `GET` | `/up` | — | Health check integrado (`bootstrap/app.php`) | Público |
 
-### 5.2 Endpoints API REST v1 Implementados (`origin/Backend:routes/api.php`)
+### 5.2 API REST v1 (`origin/Backend:routes/api.php`)
 
-| Método | Endpoint | Nombre | Descripción | Autenticación |
-| :---: | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/health` | `api.health.public` | Health check público (`ok`, `time`, `version: 1.0.0`). | Pública |
-| `POST` | `/api/v1/auth/login` | `api.login` | Valida credenciales (`login` o `nacionalidad`+`cedula`, `password`, `device_name`) y emite token Bearer Sanctum (TTL 12 h). | Pública (Rate limit 5 intentos / 15 min) |
-| `POST` | `/api/v1/auth/logout` | `api.logout` | Revoca el token Sanctum actual y registra `API_LOGOUT` en `audit_log`. | `auth:sanctum`, `active.user` |
-| `POST` | `/api/v1/auth/change-password` | `api.auth.change_password` | Actualiza la contraseña verificando `current_password` (`PasswordController@update`). | `auth:sanctum`, `active.user` |
-| `GET` | `/api/v1/me` | `api.me` | Retorna usuario autenticado, `profile.career`, roles activos y datos móviles si tiene rol `Student`. | `auth:sanctum`, `active.user` |
-| `GET` | `/api/v1/user` | `api.user` | Retorna el modelo `UserAccount` autenticado (campos ocultos protegidos). | `auth:sanctum`, `active.user` |
-| `GET` | `/api/v1/ping` | `api.ping` | Verificación de salud y validez del token Sanctum. | `auth:sanctum`, `active.user` |
-| `POST` | `/api/v1/student/carnet-photo` | `api.student.carnet.photo` | Subida y rotación de foto de carnet (`StudentController@storeCarnetPhoto`). | `auth:sanctum`, `active.user` |
-| `GET` | `/api/v1/student/attendances` | `api.student.attendances` | Resumen de asistencias del estudiante (`StudentAttendanceController@index`). | `auth:sanctum`, `active.user` |
-| `GET` | `/api/v1/student/sections/{sectionId}/attendance` | `api.student.section.attendance` | Historial de asistencia por sección (`StudentDashboardService`). | `auth:sanctum`, `active.user` |
-| `GET` | `/api/v1/teacher/courses` | `api.teacher.courses` | Secciones del docente en el período activo, inscritos y sesiones (`TeacherController@coursesApi`). | `auth:sanctum`, `active.user` |
-| `POST` | `/api/v1/teacher/attendance` | `api.teacher.attendance.store` | Registro de asistencia `QR` o `Manual` en sesión abierta/autoabierta (`TeacherController@storeAttendanceApi`). | `auth:sanctum`, `active.user` |
-| `GET` | `/api/v1/director/dashboard` | `api.director.dashboard` | Métricas globales, carreras y accesos QR (`DirectorController@summary`). | `auth:sanctum`, `active.user` |
-| `GET` | `/api/v1/director/audit-logs` | `api.director.audit_logs` | Consulta paginada y filtrada de `audit_log` (`DirectorController@auditLogs`). | `auth:sanctum`, `active.user` |
-| `POST` | `/api/v1/director/coordinators` | `api.director.coordinators.store` | Alta de coordinador (`DirectorController@storeCoordinator`). | `auth:sanctum`, `active.user` |
-| `POST` | `/api/v1/director/coordinators/{id}/activate` | `api.director.coordinators.activate` | Activación de coordinador (`DirectorController@activateCoordinator`). | `auth:sanctum`, `active.user` |
-| `POST` | `/api/v1/director/coordinators/{id}/deactivate` | `api.director.coordinators.deactivate` | Desactivación de coordinador (`DirectorController@deactivateCoordinator`). | `auth:sanctum`, `active.user` |
-| `POST` | `/api/v1/director/careers` | `api.director.careers.store` | Creación de carrera (`DirectorController@storeCareer`). | `auth:sanctum`, `active.user` |
-| `POST` | `/api/v1/director/careers/assign-coordinator` | `api.director.careers.assign_coordinator` | Asignar o remover coordinador de carrera (`DirectorController@assignCoordinatorApi`). | `auth:sanctum`, `active.user` |
+La especificación completa de los endpoints REST `/api/v1` (implementados y planificados), sus esquemas JSON, validaciones y seguridad Bearer Sanctum se encuentra centralizada en el contrato OpenAPI [contrato-api.yaml](../../Backend/contrato-api.yaml).
 
-### 5.3 Endpoints Planificados en Requerimientos (Pendientes de Implementación en `routes/api.php`)
-
-| Método | Endpoint Especificado | Propósito | Estado en `origin/Backend` |
-| :---: | :--- | :--- | :---: |
-| `POST` | `/api/v1/auth/verify-2fa` | Validación de código OTP de 6 dígitos (Director) contra `verification_code`. | Pendiente |
-| `POST` | `/api/v1/auth/register` | Registro de cuenta vía API móvil asignando `qr_token` permanente. | Pendiente (existe vía web) |
-| `PUT` | `/api/v1/users/security-pin` | Gestión/reseteo de `security_pin_hash` del Director. | Pendiente |
-| `GET` | `/api/v1/credentials/my-cards` y `/api/v1/student/id-card` | Listado de carnets multi-rol y datos del carnet digital CR80. | Pendiente |
-| `GET` | `/api/v1/reports/attendance-pdf` | Emisión de Actas de Asistencia oficiales en PDF. | Pendiente |
-
-### 5.4 Diagrama de Secuencia — Flujo Crítico 1: Autenticación Web y Móvil (`AuthService` + Sanctum)
+### 5.3 Diagrama de Secuencia — Flujo Crítico 1: Autenticación Web y Móvil (`AuthService` + Sanctum)
 
 ```mermaid
 sequenceDiagram
@@ -372,7 +342,7 @@ sequenceDiagram
     end
 ```
 
-### 5.5 Diagrama de Secuencia — Flujo Crítico 2: Asignación de Coordinador por el Director (Patrón Controller → Service → DAO)
+### 5.4 Diagrama de Secuencia — Flujo Crítico 2: Asignación de Coordinador por el Director (Patrón Controller → Service → DAO)
 
 ```mermaid
 sequenceDiagram
@@ -515,4 +485,4 @@ php artisan optimize
 | 2 | **Dependencia faltante en `RegisterController`** | `origin/Backend:app/Http/Controllers/RegisterController.php` inyecta `App\Services\SecurityTokenService`, pero esa clase no existe actualmente en `app/Services/`. | Crear e inyectar `SecurityTokenService` o ajustar el constructor de `RegisterController` antes de desplegar `/registro`. |
 | 3 | **Parámetros de Seguridad y `.env.example`** | Los parámetros finales de seguridad son **5 intentos fallidos** (`MAX_ATTEMPTS = 5` en `AuthService`) y **15 minutos** (`WINDOW_MINUTES = 15` / inactividad). El archivo `.env.example` mantiene valores base de desarrollo (y `SESSION_DRIVER` duplicado). | Configurar `.env` con los valores definitivos al desplegar en producción. |
 | 4 | **Arquitectura de Vistas Web** | `origin/Backend` renderiza 4 vistas separadas (`dashboard/{student,teacher,coordinator,director}.blade.php`), mientras `Frontend/UnefaWeb` evolucionó a un dashboard modular unificado (`dashboard/index.blade.php` + `sections/{estudiante,profesor,coordinador}/*`). | Sincronizar las rutas y controladores de `Backend` con el nuevo esquema de secciones de `Frontend/UnefaWeb`. |
-| 5 | **Módulos Pendientes en API/Console** | `routes/console.php` solo contiene el comando `inspire` (respaldo semanal automático pendiente) y `routes/api.php` aún no expone endpoints de 2FA, carnets, sesiones QR ni actas PDF. | Implementar los endpoints de la sección 5.3 y la tarea programada de backup `mysqldump` en `routes/console.php`. |
+| 5 | **Módulos Pendientes en API/Console** | `routes/console.php` solo contiene el comando `inspire` (respaldo semanal automático pendiente) y `routes/api.php` aún no expone endpoints de 2FA, carnets, sesiones QR ni actas PDF. | Implementar los endpoints planificados en [contrato-api.yaml](../../Backend/contrato-api.yaml) y la tarea programada de backup `mysqldump` en `routes/console.php`. |
