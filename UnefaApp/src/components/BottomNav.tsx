@@ -1,3 +1,4 @@
+/** Barra pública Inicio/Registro/Portal que navega a landing, registro y login según la pestaña activa. */
 import React from 'react';
 import { View, Text, Pressable, Platform } from 'react-native';
 import { useRouter } from 'expo-router';

@@ -1,3 +1,4 @@
+/** En web devuelve light hasta hidratar el cliente para evitar desajuste en render estático. */
 import { useEffect, useState } from 'react';
 import { useColorScheme as useRNColorScheme } from 'react-native';
 

@@ -8,7 +8,7 @@
   "use strict";
 
   let currentStep = 1;
-  const totalSteps = 3;
+  const totalSteps = 2;
 
   window.toggleFieldPassword = function (fieldId, btn) {
     const input = document.getElementById(fieldId);
@@ -111,15 +111,6 @@
       if (p1 !== p2) {
         showStepError("Las contraseñas no coinciden. Verifíquelas con exactitud.");
         document.getElementById("reg_confirmPassword")?.focus();
-        return false;
-      }
-    }
-
-    if (step === 2) {
-      const promedio = parseFloat(document.getElementById("reg_promedio")?.value || "0");
-      if (isNaN(promedio) || promedio < 1 || promedio > 20) {
-        showStepError("El promedio de notas debe estar en la escala de 1 a 20 puntos.");
-        document.getElementById("reg_promedio")?.focus();
         return false;
       }
     }

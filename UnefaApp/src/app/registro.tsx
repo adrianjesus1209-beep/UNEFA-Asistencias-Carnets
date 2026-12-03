@@ -1,3 +1,4 @@
+/** Formulario de creación de cuenta con validación de campos y confirmación de datos antes de ir al portal. */
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TextInput, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';

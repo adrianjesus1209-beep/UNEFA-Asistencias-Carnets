@@ -1,3 +1,4 @@
+// Config de Tailwind: escanea src/** con el preset nativewind y añade la paleta unefa al theme extend.
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   // Apunta a todas tus pantallas y componentes dentro de src/

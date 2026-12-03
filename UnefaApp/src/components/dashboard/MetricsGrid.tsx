@@ -1,3 +1,4 @@
+/** Rejilla reutilizable de tarjetas de métrica con valor, etiqueta y color opcional. */
 import React from 'react';
 import { View, Text } from 'react-native';
 

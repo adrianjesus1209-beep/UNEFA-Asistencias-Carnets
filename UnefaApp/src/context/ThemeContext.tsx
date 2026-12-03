@@ -1,3 +1,4 @@
+/** Proveedor de contexto que fija siempre el tema claro (isDark=false) y expone useAppTheme. */
 import React, { createContext, useContext } from 'react';
 import { Colors } from '@/constants/theme';
 

@@ -1,3 +1,4 @@
+/** Inicio del estudiante: carnet digital con QR, métricas, asignaturas inscritas y trámites disponibles. */
 import React from 'react';
 import { View, Text, Image, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
 import { User, QrCode, CheckCircle2, Clock, ChevronRight } from 'lucide-react-native';
@@ -237,7 +238,11 @@ export function EstudianteDashboard({ user, onPressSubject }: EstudianteDashboar
                   {user.username || 'SIN-USUARIO'}
                 </Text>
                 <Text className="text-[8px] font-bold text-slate-400 font-mono">
+<<<<<<< HEAD
                   MAT: {credentialNumber}
+=======
+                  MAT: 2022-04921-UNEFA
+>>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
                 </Text>
               </View>
             </View>

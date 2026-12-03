@@ -1,3 +1,4 @@
+// Extiende expo/tsconfig.base con strict, alias @/* y @/assets/* e incluye tipos de Expo y NativeWind.
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {

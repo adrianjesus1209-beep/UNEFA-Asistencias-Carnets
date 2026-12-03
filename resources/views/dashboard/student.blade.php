@@ -237,65 +237,6 @@
                 @endif
             </div>
 
-            {{-- Trámites y constancias --}}
-            <div class="rounded-[18px] border border-slate-200 bg-white p-5 shadow-sm">
-                <div class="mb-4 border-b border-slate-200 pb-3">
-                    <p class="mb-0.5 text-[10px] font-extrabold uppercase tracking-[0.6px] text-amber-700">TRÁMITES Y CONSTANCIAS</p>
-                    <h2 class="text-base font-black text-slate-900">Servicios digitales disponibles</h2>
-                </div>
-
-                <div class="mt-1 grid gap-2.5 lg:grid-cols-2">
-                    @php
-                        $tramites = [
-                            ['titulo' => 'Constancia de Estudio', 'detalle' => 'Descarga inmediata con firma digital y sello QR', 'accion' => null],
-                            ['titulo' => 'Récord de Calificaciones', 'detalle' => 'Historial acumulado y promedio ponderado', 'accion' => null],
-                            ['titulo' => 'Horario Semanal ' . $periodo['nombre'], 'detalle' => 'Distribución de bloques por aula y laboratorio', 'accion' => null],
-                            ['titulo' => 'Justificar Inasistencia', 'detalle' => 'Consignación digital de justificativo médico/laboral', 'accion' => 'justificar'],
-                        ];
-                    @endphp
-
-                    @foreach($tramites as $tramite)
-                        @if($tramite['accion'] === 'justificar')
-                            <button type="button" data-abrir-justificativo class="group flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition duration-150 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-white hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 motion-reduce:transform-none motion-reduce:transition-none">
-                                <span class="min-w-0">
-                                    <span class="mb-0.5 block text-[13px] font-extrabold text-slate-900">{{ $tramite['titulo'] }}</span>
-                                    <span class="block text-[11px] leading-4 text-slate-600">{{ $tramite['detalle'] }}</span>
-                                </span>
-                                @include('partials.icon', ['name' => 'chevron-right', 'clase' => 'h-4 w-4 shrink-0 text-slate-600 transition group-hover:translate-x-0.5 motion-reduce:transition-none'])
-                            </button>
-                        @else
-                            <button type="button" aria-disabled="true" title="Disponible en próxima fase" class="group flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition duration-150 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-white hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 motion-reduce:transform-none motion-reduce:transition-none">
-                                <span class="min-w-0">
-                                    <span class="mb-0.5 block text-[13px] font-extrabold text-slate-900">{{ $tramite['titulo'] }}</span>
-                                    <span class="block text-[11px] leading-4 text-slate-600">{{ $tramite['detalle'] }}</span>
-                                </span>
-                                @include('partials.icon', ['name' => 'chevron-right', 'clase' => 'h-4 w-4 shrink-0 text-slate-600 transition group-hover:translate-x-0.5 motion-reduce:transition-none'])
-                            </button>
-                        @endif
-                    @endforeach
-                </div>
-
-                @if(count($justificativos) > 0)
-                    <div class="mt-4 border-t border-slate-200 pt-4">
-                        <p class="mb-2 text-[11px] font-extrabold uppercase tracking-[0.5px] text-slate-600">Mis justificativos consignados</p>
-                        <div class="space-y-2">
-                            @foreach($justificativos as $doc)
-                                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
-                                    <div class="min-w-0">
-                                        <p class="truncate font-extrabold text-slate-900">{{ $doc['archivo'] }} <span class="font-semibold text-slate-500">({{ $doc['tipo'] }})</span></p>
-                                        <p class="truncate text-[11px] text-slate-600">{{ $doc['observaciones'] }}</p>
-                                    </div>
-                                    @include('partials.status-badge', [
-                                        'texto' => $doc['estado'],
-                                        'tipo' => $doc['estado'] === 'Approved' ? 'success' : ($doc['estado'] === 'Rejected' ? 'warning' : 'info'),
-                                    ])
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-            </div>
-
             <p class="pb-2 text-center text-[11px] font-semibold text-slate-500">
                 Sistema Integral de Asistencias y Carnetización Digital · UNEFA {{ $periodo['nombre'] }}
             </p>

@@ -1,3 +1,4 @@
+/** Franja de estado con etiqueta, sublabel y punto verde indicador a un lado derecho. */
 import React from 'react';
 import { View, Text } from 'react-native';
 

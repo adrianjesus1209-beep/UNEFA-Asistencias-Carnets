@@ -1,7 +1,9 @@
-import React from 'react';
-import { View, Text } from 'react-native';
+/** Panel del coordinador: métricas de carrera y gráfico de supervisión con métrica seleccionable por sección. */
+import React, { useState } from 'react';
+import { View, Text, Pressable } from 'react-native';
 import { UnefaColors } from '@/constants/theme';
 import { MetricsGrid } from './MetricsGrid';
+<<<<<<< HEAD
 
 const SUPERVISION_ITEMS = [
   { title: 'Asistencia de docentes', val: '20 de 22 docentes en aula', badge: '91% Cumplimiento', desc: 'Registro validado en sistemas y laboratorios de computación.' },
@@ -16,8 +18,21 @@ const COORD_ACTIONS = [
   { title: 'Solicitudes de Cambio de Sección', desc: '5 solicitudes pendientes por cupo y compatibilidad' },
   { title: 'Reporte al Decanato Académico', desc: 'Informe mensual de rendimiento y retención estudiantil' },
 ];
+=======
+import { SupervisionBarChart } from './SupervisionBarChart';
+import {
+  SUPERVISION_METRICS,
+  getSupervisionSeries,
+  SupervisionMetricId,
+} from '@/constants/coordinator';
+>>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
 
 export function CoordinadorDashboard() {
+  const [metricId, setMetricId] = useState<SupervisionMetricId>('estudiantes');
+  const activeMetric =
+    SUPERVISION_METRICS.find((metric) => metric.id === metricId) ?? SUPERVISION_METRICS[0];
+  const series = getSupervisionSeries(metricId);
+
   return (
     <View className="gap-5">
       <MetricsGrid
@@ -29,11 +44,12 @@ export function CoordinadorDashboard() {
         ]}
       />
 
-      {/* Supervisión en tiempo real */}
+      {/* Supervisión en tiempo real con gráfico dinámico */}
       <View className="bg-white rounded-[18px] p-4 border border-slate-200">
         <View className="flex-row justify-between items-start mb-3.5">
           <View>
-            <Text className="text-[10px] font-black tracking-widest uppercase mb-0.5"
+            <Text
+              className="text-[10px] font-black tracking-widest uppercase mb-0.5"
               style={{ color: UnefaColors.blue }}>
               SUPERVISIÓN DE CARRERA
             </Text>
@@ -44,34 +60,54 @@ export function CoordinadorDashboard() {
           </View>
         </View>
 
-        {SUPERVISION_ITEMS.map((item, idx) => (
-          <View key={idx} className="bg-slate-50 rounded-2xl p-3.5 mb-2.5 border border-slate-200">
-            <View className="flex-row justify-between items-center mb-1.5">
-              <Text className="text-[13px] font-black text-slate-900">{item.title}</Text>
-              <View className="px-2 py-0.5 rounded-lg" style={{ backgroundColor: 'rgba(180, 83, 9, 0.1)' }}>
-                <Text className="text-[10px] font-black text-amber-700">{item.badge}</Text>
-              </View>
-            </View>
-            <Text className="text-[15px] font-black text-amber-700 mb-1">{item.val}</Text>
-            <Text className="text-[11px] text-slate-500 leading-4">{item.desc}</Text>
-          </View>
-        ))}
-      </View>
+        {/* Selector de métrica del gráfico */}
+        <View className="flex-row gap-2 mb-3.5">
+          {SUPERVISION_METRICS.map((metric) => {
+            const isActive = metric.id === metricId;
+            return (
+              <Pressable
+                key={metric.id}
+                onPress={() => setMetricId(metric.id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isActive }}
+                accessibilityLabel={`Ver ${metric.label}`}
+                className={`flex-1 items-center justify-center rounded-xl border px-2 py-2.5 ${
+                  isActive ? 'border-transparent' : 'border-slate-200 bg-white'
+                }`}
+                style={isActive ? { backgroundColor: metric.color } : undefined}>
+                <Text
+                  numberOfLines={2}
+                  className={`text-center text-[11px] font-black leading-4 ${
+                    isActive ? 'text-white' : 'text-slate-600'
+                  }`}>
+                  {metric.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
-      {/* Acciones */}
-      <View className="bg-white rounded-[18px] p-4 border border-slate-200">
-        <Text className="text-[10px] font-black tracking-widest uppercase mb-0.5"
-          style={{ color: UnefaColors.blue }}>
-          GESTIÓN DEPARTAMENTAL
-        </Text>
-        <Text className="text-base font-black text-slate-900 mb-2.5">Acciones de carrera</Text>
-        <View className="gap-2 mt-2.5">
-          {COORD_ACTIONS.map((s, i) => (
-            <View key={i} className="bg-slate-50 rounded-xl p-3 border border-slate-200">
-              <Text className="text-[13px] font-black text-slate-900 mb-1">{s.title}</Text>
-              <Text className="text-[11px] text-slate-400 leading-4">{s.desc}</Text>
+        {/* Gráfico de barras por sección */}
+        <SupervisionBarChart data={series} color={activeMetric.color} />
+
+        {/* Detalle por sección */}
+        <View className="mt-3 gap-1.5">
+          {series.map((item) => (
+            <View
+              key={item.section}
+              className="flex-row items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <Text className="text-[11px] font-black text-slate-700">{item.section}</Text>
+              <Text className="text-[11px] font-bold" style={{ color: activeMetric.color }}>
+                {item.detail}
+              </Text>
             </View>
           ))}
+        </View>
+
+        {/* Laboratorios: dato fuera de las métricas del gráfico */}
+        <View className="mt-2.5 flex-row items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+          <Text className="flex-1 text-[11px] text-slate-500">Disponibilidad de laboratorios</Text>
+          <Text className="text-[11px] font-black text-amber-700">5 salas · 100% funcional</Text>
         </View>
       </View>
     </View>

@@ -1,3 +1,4 @@
+/** Tabs web con la API headless de expo-router/ui (TabSlot, TabTrigger) y botones/estilos personalizados. */
 import {
   Tabs,
   TabList,

@@ -104,39 +104,5 @@
                     </div>
                 </div>
             </div>
-
-            {{-- Acciones de coordinación --}}
-            <div class="rounded-[18px] border border-slate-200 bg-white p-4">
-                <p class="mb-0.5 text-[10px] font-extrabold uppercase tracking-[0.6px] text-unefa-blue">GESTIÓN DEPARTAMENTAL</p>
-                <p class="text-base font-black text-slate-900">Acciones de carrera</p>
-
-                <div class="mt-2.5 grid gap-2 lg:grid-cols-2">
-                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <p class="mb-0.5 text-[13px] font-extrabold text-slate-900">Asignación de Carga Académica</p>
-                        <p class="text-[11px] leading-4 text-slate-500">Distribución de horas docentes y aprobación de horarios</p>
-                    </div>
-                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <p class="mb-0.5 text-[13px] font-extrabold text-slate-900">Validación de Jurados de Grado</p>
-                        <p class="text-[11px] leading-4 text-slate-500">Aprobación de Trabajos Especiales de Grado (TEG)</p>
-                    </div>
-                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <p class="mb-0.5 text-[13px] font-extrabold text-slate-900">Solicitudes de Cambio de Sección</p>
-                        <p class="text-[11px] leading-4 text-slate-500">{{ $pendingCount }} solicitudes pendientes por cupo y compatibilidad</p>
-                    </div>
-                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <p class="mb-0.5 text-[13px] font-extrabold text-slate-900">Reporte al Decanato Académico</p>
-                        <p class="text-[11px] leading-4 text-slate-500">Informe mensual de rendimiento y retención estudiantil</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        {{-- Retorno al inicio de sesión --}}
-        <div class="mb-2 mt-4 flex justify-center">
-            <a href="{{ route('login') }}" class="flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-100 px-5 py-3 text-[13px] font-extrabold text-unefa-navy transition hover:bg-slate-200">
-                @include('partials.icon', ['name' => 'arrow-left', 'clase' => 'h-4 w-4 text-unefa-navy'])
-                Volver al inicio de sesión
-            </a>
-        </div>
     </div>
 @endsection

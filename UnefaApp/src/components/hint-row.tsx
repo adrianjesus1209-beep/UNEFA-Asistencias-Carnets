@@ -1,3 +1,4 @@
+/** Fila de sugerencia de la plantilla Expo con etiqueta y píldora con el archivo a editar. */
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 

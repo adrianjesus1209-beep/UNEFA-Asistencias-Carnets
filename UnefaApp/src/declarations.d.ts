@@ -1,3 +1,4 @@
+/** Declaraciones de tipos para imports de módulos CSS y de imágenes png/jpg. */
 declare module '*.css' {
   const content: { [className: string]: string };
   export default content;

@@ -1,3 +1,4 @@
+/** Portal informativo con secciones (inicio, doctrina, servicios) con scroll sincronizado al tab inferior y menú lateral. */
 import React, { useState, useRef } from 'react';
 import {
   View,

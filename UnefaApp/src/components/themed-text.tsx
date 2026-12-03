@@ -1,3 +1,4 @@
+/** Texto con clases tipográficas por tipo (title, small, code) y color tomado del tema claro. */
 import { Platform, Text, type TextProps } from 'react-native';
 
 import { ThemeColor } from '@/constants/theme';

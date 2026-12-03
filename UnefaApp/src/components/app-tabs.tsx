@@ -1,3 +1,4 @@
+/** Tabs nativos con NativeTabs de expo-router para index y explore usando iconos PNG con renderingMode template. */
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { Colors } from '@/constants/theme';

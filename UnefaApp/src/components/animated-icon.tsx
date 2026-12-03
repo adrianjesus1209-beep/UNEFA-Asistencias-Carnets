@@ -1,3 +1,4 @@
+/** Versión nativa: overlay de splash que oculta la SplashScreen y anima el logo con keyframes de Reanimated. */
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { useState } from 'react';

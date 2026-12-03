@@ -1,3 +1,4 @@
+/** Insignia que muestra la versión instalada de expo junto al badge oficial de la plantilla. */
 import { version } from 'expo/package.json';
 import { Image } from 'expo-image';
 

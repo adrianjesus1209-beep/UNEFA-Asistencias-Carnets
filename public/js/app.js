@@ -1,7 +1,7 @@
 /**
  * Interactividad compartida del portal UNEFA.
- * Equivalente web de los componentes MenuDrawer y QrModal de UnefaApp,
- * mas el resaltado de la seccion activa en la navegacion.
+ * Incluye el cajon de menu lateral, respaldo progresivo de <dialog>
+ * y el resaltado de la seccion activa en la navegacion.
  */
 (function () {
     'use strict';
@@ -46,44 +46,48 @@
     }
 
     /**
-     * Modal del escaner QR (partials/qr-modal.blade.php).
-     * Placeholder de la maqueta: no activa la camara, solo muestra el dialogo.
+     * Respaldo progresivo para <dialog> con Invoker Commands y closedby="any"
+     * en navegadores sin soporte nativo (Safari / versiones anteriores).
      */
-    var modalQr = document.getElementById('modal-qr');
-
-    function abrirQr() {
-        if (!modalQr) return;
-        modalQr.classList.remove('hidden');
-        modalQr.setAttribute('aria-hidden', 'false');
-        document.body.style.overflow = 'hidden';
-        requestAnimationFrame(function () {
-            modalQr.classList.add('qr-modal-open');
+    if (!('commandForElement' in HTMLButtonElement.prototype)) {
+        document.querySelectorAll('button[command="show-modal"][commandfor]').forEach(function (boton) {
+            boton.addEventListener('click', function () {
+                var objetivo = document.getElementById(boton.getAttribute('commandfor'));
+                if (objetivo && typeof objetivo.showModal === 'function' && !objetivo.open) {
+                    objetivo.showModal();
+                }
+            });
         });
     }
 
-    function cerrarQr() {
-        if (!modalQr) return;
-        modalQr.classList.remove('qr-modal-open');
-        modalQr.setAttribute('aria-hidden', 'true');
-        document.body.style.overflow = '';
-        window.setTimeout(function () {
-            modalQr.classList.add('hidden');
-        }, 220);
-    }
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+        var fueraDelDialogo = function (evento, dialogo) {
+            var rect = dialogo.getBoundingClientRect();
+            return (
+                evento.clientX < rect.left ||
+                evento.clientX > rect.right ||
+                evento.clientY < rect.top ||
+                evento.clientY > rect.bottom
+            );
+        };
 
-    document.querySelectorAll('[data-abrir-qr]').forEach(function (nodo) {
-        nodo.addEventListener('click', abrirQr);
-    });
-    if (modalQr) {
-        modalQr.querySelectorAll('[data-cerrar-qr]').forEach(function (nodo) {
-            nodo.addEventListener('click', cerrarQr);
+        document.querySelectorAll('dialog[closedby="any"]').forEach(function (dialogo) {
+            var presionadoFuera = false;
+            dialogo.addEventListener('pointerdown', function (evento) {
+                presionadoFuera = fueraDelDialogo(evento, dialogo);
+            });
+            dialogo.addEventListener('pointerup', function (evento) {
+                if (presionadoFuera && fueraDelDialogo(evento, dialogo)) {
+                    dialogo.close();
+                }
+                presionadoFuera = false;
+            });
         });
     }
 
-    // Escape cierra menu y modal.
+    // Teclado: Escape cierra el cajon de menu lateral.
     document.addEventListener('keydown', function (evento) {
         if (evento.key !== 'Escape') return;
-        if (modalQr && !modalQr.classList.contains('hidden')) cerrarQr();
         if (cajon && !cajon.classList.contains('hidden')) cerrarCajon();
     });
 

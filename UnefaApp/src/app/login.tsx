@@ -62,6 +62,7 @@ export default function LoginScreen() {
     }
 
     setIsLoading(true);
+    const role = activeTab === 'estudiante' ? 'estudiante' : staffRole;
 
     try {
       const loginInput = `${nacionalidad}${cedula.trim()}`;
@@ -349,7 +350,6 @@ export default function LoginScreen() {
           </View>
         </View>
       </ScrollView>
-
       <BottomNav activeTab="portal" onOpenQr={() => setQrOpen(true)} />
       <QrModal visible={qrOpen} onClose={() => setQrOpen(false)} />
     </SafeAreaView>

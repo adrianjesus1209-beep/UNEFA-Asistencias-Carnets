@@ -13,6 +13,7 @@
 @endpush
 
 @section('header')
+    <!-- Header Superior Institucional -->
     <header class="login-header">
         <a href="{{ route('landing') }}" class="login-brand" aria-label="Ir a la página principal">
             <div class="login-brand-logo">
@@ -32,14 +33,16 @@
 @endsection
 
 @section('content')
+    <!-- Contenedor Principal Simétrico -->
     <div class="registro-main">
         <div class="registro-card">
             <div class="registro-grid">
-
-                {{-- PANEL IZQUIERDO --}}
+                
+                <!-- PANEL IZQUIERDO: Identidad & Guía de Registro -->
                 <div class="registro-panel-left">
                     <div class="panel-left-decor"></div>
 
+                    <!-- Jerarquía Institucional -->
                     <div class="panel-left-content">
                         <div class="institution-badge">
                             <div class="institution-logo-wrap">
@@ -66,6 +69,7 @@
                             </p>
                         </div>
 
+                        <!-- Resumen de Pasos en Columna Izquierda -->
                         <div class="left-steps-wrap">
                             <div class="left-step-item active" id="leftStepIndicator1">
                                 <span class="circle-step">1</span>
@@ -83,16 +87,10 @@
                                 </div>
                             </div>
 
-                            <div class="left-step-item pending" id="leftStepIndicator3">
-                                <span class="circle-step">3</span>
-                                <div>
-                                    <p class="step-text-title">Sede y Ubicación</p>
-                                    <p class="step-text-desc">Núcleo regional y domicilio</p>
-                                </div>
-                            </div>
                         </div>
                     </div>
 
+                    <!-- Metadatos del Sistema -->
                     <div class="panel-left-footer">
                         <div class="panel-left-meta-row">
                             <span class="panel-left-meta-label">Módulo de Carnetización</span>
@@ -104,14 +102,16 @@
                     </div>
                 </div>
 
-                {{-- PANEL DERECHO --}}
+                <!-- PANEL DERECHO: Terminal Multi-Paso de Registro -->
                 <div class="registro-panel-right">
                     <div>
+                        <!-- Estado del Terminal -->
                         <div class="terminal-header">
                             <span class="terminal-indicator-dot"></span>
                             <span class="terminal-title">Terminal de Registro Estudiantil</span>
                         </div>
 
+                        <!-- Indicador de Pasos (Pills) -->
                         <div class="step-pills-grid" id="stepPillsContainer">
                             <div class="step-pill active" id="stepPill1">
                                 <span class="step-pill-number">Paso 01</span>
@@ -121,73 +121,64 @@
                                 <span class="step-pill-number">Paso 02</span>
                                 <span class="step-pill-title">Académico</span>
                             </div>
-                            <div class="step-pill pending" id="stepPill3">
-                                <span class="step-pill-number">Paso 03</span>
-                                <span class="step-pill-title">Sede</span>
+                        </div>
+
+                        <!-- Alerta de validación dinámica -->
+                        <div id="signupAlertBox" class="alert-box hidden" role="alert"></div>
+
+                        <!-- Tarjeta de Confirmación de Registro Exitoso -->
+                        <div id="signupSuccessCard" class="success-card hidden">
+                            <div class="success-icon-wrap">
+                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11.5 14.5 16 9.5"/></svg>
+                            </div>
+                            <div>
+                                <span class="success-badge">
+                                    Expediente Validado
+                                </span>
+                                <h2 class="success-title">¡Registro Completado con Éxito!</h2>
+                                <p class="success-desc">
+                                    Su solicitud ha sido asentada correctamente en los servidores de la UNEFA. Conserve su código de trámite para formalizar la entrega de recaudos y activación del carnet QR.
+                                </p>
+                            </div>
+
+                            <div class="success-code-box">
+                                <span class="success-code-label">Código Único de Trámite</span>
+                                <span class="success-code-value" id="registrationCodeBadge">UNEFA-2026-I-PRE-849201</span>
+                            </div>
+
+                            <div>
+                                <a 
+                                    href="{{ route('login') }}" 
+                                    class="btn-step-submit"
+                                    style="display: inline-flex; text-decoration: none;"
+                                >
+                                    <span>Ir al Inicio de Sesión</span>
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                                </a>
                             </div>
                         </div>
 
-                        {{-- Alerta general de errores del servidor --}}
-                        @if($errors->any())
-                            <div id="signupAlertBox" class="alert-box" role="alert">
-                                <strong>Revise los datos ingresados:</strong>
-                                <ul class="list-disc pl-4 mt-1">
-                                    @foreach($errors->all() as $error)
-                                        <li>{{ $error }}</li>
-                                    @endforeach
-                                </ul>
-                            </div>
-                        @else
-                            <div id="signupAlertBox" class="alert-box hidden" role="alert"></div>
-                        @endif
+                        <!-- Formulario Multi-Paso -->
+                        <form id="signupMultiForm" novalidate>
 
-                        {{-- Mensaje de éxito (si el controlador lo envía) --}}
-                        @if(session('registro_guardado'))
-                            <div class="success-card" id="signupSuccessCard">
-                                <div class="success-icon-wrap">
-                                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11.5 14.5 16 9.5"/></svg>
-                                </div>
-                                <div>
-                                    <span class="success-badge">Expediente Validado</span>
-                                    <h2 class="success-title">¡Registro Completado con Éxito!</h2>
-                                    <p class="success-desc">{{ session('registro_guardado') }}</p>
-                                </div>
-                                <div>
-                                    <a href="{{ route('login') }}" class="btn-step-submit" style="display: inline-flex; text-decoration: none;">
-                                        <span>Ir al Inicio de Sesión</span>
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-                                    </a>
-                                </div>
-                            </div>
-                        @endif
-
-                        {{-- Formulario Multi-Paso (ahora sí conectado) --}}
-                        <form id="signupMultiForm"
-                              method="POST"
-                              action="{{ route('registro.post') }}"
-                              novalidate>
-                            @csrf
-
-                            {{-- ── PASO 01: Identidad y Acceso ────────────────────── --}}
+                            <!-- ── PASO 01: Identidad y Acceso ────────────────────────────── -->
                             <div class="form-step" id="stepContainer1">
                                 <div class="form-grid-2">
                                     <div class="form-group">
                                         <label class="form-label" for="reg_cedula">Cédula de Identidad *</label>
                                         <div class="input-cedula-group">
-                                            <select id="reg_docType" name="nacionalidad" aria-label="Nacionalidad del documento">
-                                                <option value="V" {{ old('nacionalidad', 'V') === 'V' ? 'selected' : '' }}>V-</option>
-                                                <option value="E" {{ old('nacionalidad') === 'E' ? 'selected' : '' }}>E-</option>
+                                            <select id="reg_docType" aria-label="Nacionalidad del documento">
+                                                <option value="V">V-</option>
+                                                <option value="E">E-</option>
                                             </select>
-                                            <input
-                                                type="text"
-                                                id="reg_cedula"
-                                                name="cedula"
-                                                value="{{ old('cedula') }}"
-                                                inputmode="numeric"
-                                                maxlength="9"
-                                                placeholder="28450123"
-                                                pattern="[0-9]*"
-                                                oninput="this.value = this.value.replace(/[^0-9]/g, '');"
+                                            <input 
+                                                type="text" 
+                                                id="reg_cedula" 
+                                                inputmode="numeric" 
+                                                maxlength="9" 
+                                                placeholder="28450123" 
+                                                pattern="[0-9]*" 
+                                                oninput="this.value = this.value.replace(/[^0-9]/g, '');" 
                                                 required
                                                 autocomplete="username"
                                             />
@@ -196,15 +187,13 @@
 
                                     <div class="form-group">
                                         <label class="form-label" for="reg_telefono">Teléfono Celular *</label>
-                                        <input
-                                            type="tel"
-                                            id="reg_telefono"
-                                            name="telefono"
-                                            value="{{ old('telefono') }}"
-                                            class="form-input"
-                                            placeholder="04121234567"
-                                            maxlength="11"
-                                            oninput="this.value = this.value.replace(/[^0-9]/g, '');"
+                                        <input 
+                                            type="tel" 
+                                            id="reg_telefono" 
+                                            class="form-input" 
+                                            placeholder="04121234567" 
+                                            maxlength="11" 
+                                            oninput="this.value = this.value.replace(/[^0-9]/g, '');" 
                                             required
                                             autocomplete="tel"
                                         />
@@ -214,13 +203,11 @@
                                 <div class="form-grid-2">
                                     <div class="form-group">
                                         <label class="form-label" for="reg_nombres">Nombres Completos *</label>
-                                        <input
-                                            type="text"
-                                            id="reg_nombres"
-                                            name="nombres"
-                                            value="{{ old('nombres') }}"
-                                            class="form-input"
-                                            placeholder="Ej. Carlos Eduardo"
+                                        <input 
+                                            type="text" 
+                                            id="reg_nombres" 
+                                            class="form-input" 
+                                            placeholder="Ej. Carlos Eduardo" 
                                             required
                                             autocomplete="given-name"
                                         />
@@ -228,13 +215,11 @@
 
                                     <div class="form-group">
                                         <label class="form-label" for="reg_apellidos">Apellidos Completos *</label>
-                                        <input
-                                            type="text"
-                                            id="reg_apellidos"
-                                            name="apellidos"
-                                            value="{{ old('apellidos') }}"
-                                            class="form-input"
-                                            placeholder="Ej. González Márquez"
+                                        <input 
+                                            type="text" 
+                                            id="reg_apellidos" 
+                                            class="form-input" 
+                                            placeholder="Ej. González Márquez" 
                                             required
                                             autocomplete="family-name"
                                         />
@@ -243,13 +228,11 @@
 
                                 <div class="form-group">
                                     <label class="form-label" for="reg_email">Correo Electrónico *</label>
-                                    <input
-                                        type="email"
-                                        id="reg_email"
-                                        name="email"
-                                        value="{{ old('email') }}"
-                                        class="form-input"
-                                        placeholder="estudiante@correo.com"
+                                    <input 
+                                        type="email" 
+                                        id="reg_email" 
+                                        class="form-input" 
+                                        placeholder="estudiante@correo.com" 
                                         required
                                         autocomplete="email"
                                     />
@@ -259,18 +242,17 @@
                                     <div class="form-group">
                                         <label class="form-label" for="reg_password">Contraseña (Mínimo 8 caracteres) *</label>
                                         <div class="input-password-group">
-                                            <input
-                                                type="password"
-                                                id="reg_password"
-                                                name="password"
-                                                placeholder="••••••••••••"
+                                            <input 
+                                                type="password" 
+                                                id="reg_password" 
+                                                placeholder="••••••••••••" 
                                                 required
                                                 autocomplete="new-password"
                                             />
-                                            <button
-                                                type="button"
-                                                class="btn-toggle-pwd"
-                                                aria-label="Alternar visibilidad de contraseña"
+                                            <button 
+                                                type="button" 
+                                                class="btn-toggle-pwd" 
+                                                aria-label="Alternar visibilidad de contraseña" 
                                                 onclick="toggleFieldPassword('reg_password', this)"
                                             >
                                                 <svg class="icon-eye" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -282,18 +264,17 @@
                                     <div class="form-group">
                                         <label class="form-label" for="reg_confirmPassword">Confirmar Contraseña *</label>
                                         <div class="input-password-group">
-                                            <input
-                                                type="password"
-                                                id="reg_confirmPassword"
-                                                name="password_confirmation"
-                                                placeholder="Repita la contraseña institucional"
+                                            <input 
+                                                type="password" 
+                                                id="reg_confirmPassword" 
+                                                placeholder="Repita la contraseña institucional" 
                                                 required
                                                 autocomplete="new-password"
                                             />
-                                            <button
-                                                type="button"
-                                                class="btn-toggle-pwd"
-                                                aria-label="Alternar visibilidad de confirmación de contraseña"
+                                            <button 
+                                                type="button" 
+                                                class="btn-toggle-pwd" 
+                                                aria-label="Alternar visibilidad de confirmación de contraseña" 
                                                 onclick="toggleFieldPassword('reg_confirmPassword', this)"
                                             >
                                                 <svg class="icon-eye" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -304,159 +285,71 @@
                                 </div>
                             </div>
 
-                            {{-- ── PASO 02: Programa Académico ───────────────────── --}}
+                            <!-- ── PASO 02: Programa Académico ───────────────────────────── -->
                             <div class="form-step hidden" id="stepContainer2">
                                 <div class="form-group">
                                     <label class="form-label" for="reg_nivel">Nivel de Estudio Académico *</label>
-                                    <select id="reg_nivel" name="nivel" class="form-select" onchange="updateCareerOptions()" required>
-                                        <option value="pregrado" {{ old('nivel', 'pregrado') === 'pregrado' ? 'selected' : '' }}>Pregrado (Ingeniería / Licenciatura / TSU)</option>
-                                        <option value="postgrado" {{ old('nivel') === 'postgrado' ? 'selected' : '' }}>Postgrado (Especialización / Maestría / Doctorado)</option>
+                                    <select id="reg_nivel" class="form-select" onchange="updateCareerOptions()" required>
+                                        <option value="pregrado">Pregrado (Ingeniería / Licenciatura / TSU)</option>
+                                        <option value="postgrado">Postgrado (Especialización / Maestría / Doctorado)</option>
                                     </select>
                                 </div>
 
                                 <div class="form-group">
                                     <label class="form-label" for="reg_carrera">Carrera o Programa a Cursar *</label>
-                                    <select id="reg_carrera" name="carrera" class="form-select" required>
+                                    <select id="reg_carrera" class="form-select" required>
                                         <optgroup label="Ingenierías (10 Semestres)">
-                                            <option value="ING-SIS" {{ old('carrera') === 'ING-SIS' ? 'selected' : '' }}>Ingeniería de Sistemas</option>
-                                            <option value="ING-TEL" {{ old('carrera') === 'ING-TEL' ? 'selected' : '' }}>Ingeniería de Telecomunicaciones</option>
-                                            <option value="ING-MEC" {{ old('carrera') === 'ING-MEC' ? 'selected' : '' }}>Ingeniería Mecánica</option>
-                                            <option value="ING-ELE" {{ old('carrera') === 'ING-ELE' ? 'selected' : '' }}>Ingeniería Electrónica</option>
+                                            <option value="ING-SIS">Ingeniería de Sistemas</option>
+                                            <option value="ING-TEL">Ingeniería de Telecomunicaciones</option>
+                                            <option value="ING-MEC">Ingeniería Mecánica</option>
+                                            <option value="ING-ELE">Ingeniería Electrónica</option>
                                         </optgroup>
                                         <optgroup label="Licenciaturas (8 Semestres)">
-                                            <option value="LIC-AGM" {{ old('carrera') === 'LIC-AGM' ? 'selected' : '' }}>Licenciatura en Administración y Gestión Municipal</option>
-                                            <option value="LIC-ADD" {{ old('carrera') === 'LIC-ADD' ? 'selected' : '' }}>Licenciatura en Administración de Desastres</option>
-                                            <option value="LIC-ECO" {{ old('carrera') === 'LIC-ECO' ? 'selected' : '' }}>Licenciatura en Economía Social</option>
-                                            <option value="LIC-EDU" {{ old('carrera') === 'LIC-EDU' ? 'selected' : '' }}>Licenciatura en Educación Integral</option>
+                                            <option value="LIC-AGM">Licenciatura en Administración y Gestión Municipal</option>
+                                            <option value="LIC-ADD">Licenciatura en Administración de Desastres</option>
+                                            <option value="LIC-ECO">Licenciatura en Economía Social</option>
+                                            <option value="LIC-EDU">Licenciatura en Educación Integral</option>
                                         </optgroup>
                                         <optgroup label="Técnico Superior Universitario (6 Semestres)">
-                                            <option value="TSU-ADS" {{ old('carrera') === 'TSU-ADS' ? 'selected' : '' }}>TSU en Análisis y Diseño de Sistemas / Datos</option>
+                                            <option value="TSU-ADS">TSU en Análisis y Diseño de Sistemas / Datos</option>
                                         </optgroup>
                                     </select>
                                 </div>
 
-                                <div class="form-grid-2">
-                                    <div class="form-group">
-                                        <label class="form-label" for="reg_turno">Turno / Régimen Preferido *</label>
-                                        <select id="reg_turno" name="turno" class="form-select" required>
-                                            <option value="diurno" {{ old('turno', 'diurno') === 'diurno' ? 'selected' : '' }}>Diurno (Lunes a Viernes 7:00 AM - 1:00 PM)</option>
-                                            <option value="nocturno" {{ old('turno') === 'nocturno' ? 'selected' : '' }}>Nocturno (Lunes a Viernes 5:00 PM - 9:30 PM)</option>
-                                            <option value="sabados" {{ old('turno') === 'sabados' ? 'selected' : '' }}>Sabatino (Concentrado para Postgrado)</option>
-                                        </select>
-                                    </div>
-
-                                    <div class="form-group">
-                                        <label class="form-label" for="reg_condicion">Modalidad de Ingreso *</label>
-                                        <select id="reg_condicion" name="condicion" class="form-select" required>
-                                            <option value="curso_aprobado" {{ old('condicion', 'curso_aprobado') === 'curso_aprobado' ? 'selected' : '' }}>Curso Introductorio Aprobado / Regular</option>
-                                            <option value="equivalencia" {{ old('condicion') === 'equivalencia' ? 'selected' : '' }}>Equivalencia / Traslado Institucional</option>
-                                            <option value="convenio_fanb" {{ old('condicion') === 'convenio_fanb' ? 'selected' : '' }}>Convenio Militar FANB / Personal Activo</option>
-                                        </select>
-                                    </div>
-                                </div>
-
                                 <div class="form-group">
-                                    <label class="form-label" for="reg_promedio">Promedio de Notas de Bachillerato / Pregrado (Escala 1 al 20) *</label>
-                                    <input
-                                        type="number"
-                                        id="reg_promedio"
-                                        name="promedio"
-                                        value="{{ old('promedio') }}"
-                                        class="form-input"
-                                        placeholder="16.50"
-                                        step="0.01"
-                                        min="1"
-                                        max="20"
-                                        required
-                                    />
-                                </div>
-                            </div>
-
-                            {{-- ── PASO 03: Sede y Ubicación ─────────────────────── --}}
-                            <div class="form-step hidden" id="stepContainer3">
-                                <div class="form-group">
-                                    <label class="form-label" for="reg_sede">Núcleo / Sede de la UNEFA a Inscribirse *</label>
-                                    <select id="reg_sede" name="sede" class="form-select" required>
-                                        <option value="caracas_chuao" {{ old('sede', 'caracas_chuao') === 'caracas_chuao' ? 'selected' : '' }}>Sede Central Caracas (Chuao)</option>
-                                        <option value="miranda_los_teques" {{ old('sede') === 'miranda_los_teques' ? 'selected' : '' }}>Núcleo Miranda — Los Teques</option>
-                                        <option value="miranda_guatire" {{ old('sede') === 'miranda_guatire' ? 'selected' : '' }}>Extensión Miranda — Guatire</option>
-                                        <option value="aragua_maracay" {{ old('sede') === 'aragua_maracay' ? 'selected' : '' }}>Núcleo Aragua — Maracay</option>
-                                        <option value="carabobo_valencia" {{ old('sede') === 'carabobo_valencia' ? 'selected' : '' }}>Núcleo Carabobo — Valencia</option>
-                                        <option value="zulia_maracaibo" {{ old('sede') === 'zulia_maracaibo' ? 'selected' : '' }}>Núcleo Zulia — Maracaibo</option>
-                                        <option value="lara_barquisimeto" {{ old('sede') === 'lara_barquisimeto' ? 'selected' : '' }}>Núcleo Lara — Barquisimeto</option>
-                                        <option value="tachira_san_cristobal" {{ old('sede') === 'tachira_san_cristobal' ? 'selected' : '' }}>Núcleo Táchira — San Cristóbal</option>
-                                        <option value="anzoategui_san_tome" {{ old('sede') === 'anzoategui_san_tome' ? 'selected' : '' }}>Núcleo Anzoátegui — San Tomé</option>
-                                        <option value="bolivar_puerto_ordaz" {{ old('sede') === 'bolivar_puerto_ordaz' ? 'selected' : '' }}>Núcleo Bolívar — Puerto Ordaz</option>
+                                    <label class="form-label" for="reg_turno">Turno / Régimen Preferido *</label>
+                                    <select id="reg_turno" class="form-select" required>
+                                        <option value="diurno">Diurno</option>
+                                        <option value="nocturno">Nocturno</option>
                                     </select>
                                 </div>
-
-                                <div class="form-grid-2">
-                                    <div class="form-group">
-                                        <label class="form-label" for="reg_estado">Estado de Residencia *</label>
-                                        <select id="reg_estado" name="estado" class="form-select" required>
-                                            <option value="distrito_capital" {{ old('estado', 'distrito_capital') === 'distrito_capital' ? 'selected' : '' }}>Distrito Capital</option>
-                                            <option value="miranda" {{ old('estado') === 'miranda' ? 'selected' : '' }}>Miranda</option>
-                                            <option value="la_guaira" {{ old('estado') === 'la_guaira' ? 'selected' : '' }}>La Guaira</option>
-                                            <option value="aragua" {{ old('estado') === 'aragua' ? 'selected' : '' }}>Aragua</option>
-                                            <option value="carabobo" {{ old('estado') === 'carabobo' ? 'selected' : '' }}>Carabobo</option>
-                                            <option value="zulia" {{ old('estado') === 'zulia' ? 'selected' : '' }}>Zulia</option>
-                                            <option value="lara" {{ old('estado') === 'lara' ? 'selected' : '' }}>Lara</option>
-                                            <option value="otro" {{ old('estado') === 'otro' ? 'selected' : '' }}>Otro Estado de Venezuela</option>
-                                        </select>
-                                    </div>
-
-                                    <div class="form-group">
-                                        <label class="form-label" for="reg_municipio">Municipio / Parroquia *</label>
-                                        <input
-                                            type="text"
-                                            id="reg_municipio"
-                                            name="municipio"
-                                            value="{{ old('municipio') }}"
-                                            class="form-input"
-                                            placeholder="Ej. Municipio Baruta, Parroquia Minas"
-                                            required
-                                        />
-                                    </div>
-                                </div>
-
-                                <div class="form-group">
-                                    <label class="form-label" for="reg_direccion">Dirección de Habitación Completa *</label>
-                                    <textarea
-                                        id="reg_direccion"
-                                        name="direccion"
-                                        rows="2"
-                                        class="form-textarea"
-                                        placeholder="Av., calle, edificio o casa, punto de referencia exacto"
-                                        required
-                                    >{{ old('direccion') }}</textarea>
-                                </div>
                             </div>
 
-                            {{-- ── Botones de Navegación ───────────────────────── --}}
+                            <!-- ── Botones de Navegación del Asistente ─────────────────────── -->
                             <div class="step-actions">
-                                <button
-                                    type="button"
-                                    id="btnPrevStep"
-                                    class="btn-step-prev hidden"
+                                <button 
+                                    type="button" 
+                                    id="btnPrevStep" 
+                                    class="btn-step-prev hidden" 
                                     onclick="navigateStep(-1)"
                                 >
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
                                     <span>Anterior</span>
                                 </button>
 
-                                <button
-                                    type="button"
-                                    id="btnNextStep"
-                                    class="btn-step-next"
+                                <button 
+                                    type="button" 
+                                    id="btnNextStep" 
+                                    class="btn-step-next" 
                                     onclick="navigateStep(1)"
                                 >
                                     <span>Continuar</span>
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                                 </button>
 
-                                <button
-                                    type="submit"
-                                    id="btnSubmitRegistration"
+                                <button 
+                                    type="submit" 
+                                    id="btnSubmitRegistration" 
                                     class="btn-step-submit hidden"
                                 >
                                     <span>Completar Registro</span>
@@ -467,6 +360,7 @@
                         </form>
                     </div>
 
+                    <!-- Pie del Terminal: Retorno a Login y Regulador -->
                     <div class="terminal-footer">
                         <div class="terminal-cross-link">
                             <span class="terminal-cross-text">¿Ya posees cuenta de usuario o eres estudiante regular?</span>
@@ -487,4 +381,5 @@
 @endsection
 
 @section('footer')
+    {{-- En la vista de registro se preserva la estetica limpia de la terminal sin footer publico expandido --}}
 @endsection

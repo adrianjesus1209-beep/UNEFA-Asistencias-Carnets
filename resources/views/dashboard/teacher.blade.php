@@ -115,44 +115,6 @@
                     @endforelse
                 </div>
             </div>
-
-            {{-- Herramientas del docente --}}
-            <div class="rounded-[18px] border border-slate-200 bg-white p-4">
-                <p class="mb-0.5 text-[10px] font-extrabold uppercase tracking-[0.6px] text-unefa-blue">GESTIÓN ACADÉMICA DOCENTE</p>
-                <p class="text-base font-black text-slate-900">Operaciones de cátedra</p>
-
-                <div class="mt-2.5 grid gap-2.5 lg:grid-cols-3">
-                    <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        @include('partials.icon', ['name' => 'award', 'clase' => 'h-5 w-5 shrink-0 text-[#0d9488]'])
-                        <div>
-                            <p class="text-[13px] font-extrabold text-slate-900">Cargar Calificaciones 1er Corte</p>
-                            <p class="text-[11px] text-slate-500">Plazo de consignación abierto hasta la semana 6</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        @include('partials.icon', ['name' => 'users', 'clase' => 'h-5 w-5 shrink-0 text-unefa-blue'])
-                        <div>
-                            <p class="text-[13px] font-extrabold text-slate-900">Reportar Inasistencias Críticas</p>
-                            <p class="text-[11px] text-slate-500">Notificación preventiva a la Coordinación de Carrera</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        @include('partials.icon', ['name' => 'calendar', 'clase' => 'h-5 w-5 shrink-0 text-unefa-goldDark'])
-                        <div>
-                            <p class="text-[13px] font-extrabold text-slate-900">Planificación Semestral Consolidada</p>
-                            <p class="text-[11px] text-slate-500">Cronograma de evaluaciones, talleres y defensas</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        {{-- Retorno al inicio de sesión --}}
-        <div class="mb-2 mt-4 flex justify-center">
-            <a href="{{ route('login') }}" class="flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-100 px-5 py-3 text-[13px] font-extrabold text-unefa-navy transition hover:bg-slate-200">
-                @include('partials.icon', ['name' => 'arrow-left', 'clase' => 'h-4 w-4 text-unefa-navy'])
-                Volver al inicio de sesión
-            </a>
-        </div>
+     
     </div>
 @endsection

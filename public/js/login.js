@@ -7,28 +7,16 @@
 (function () {
   "use strict";
 
-  const ARROW_SVG =
-    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
-
-  function restoreSubmitButton() {
-    const submitBtn = document.getElementById("submitBtn");
-    const tabAdmin = document.getElementById("tabAdmin");
-    if (!submitBtn) return;
-
-    const isAdmin = tabAdmin ? tabAdmin.classList.contains("active") : false;
-    const label = isAdmin ? "Ingresar como Personal" : "Ingresar como Estudiante";
-
-    submitBtn.disabled = false;
-    submitBtn.innerHTML = `<span id="submitBtnText">${label}</span>${ARROW_SVG}`;
-  }
+  let currentRole = "student";
 
   window.switchRole = function (role) {
+    currentRole = role;
     const tabStudent = document.getElementById("tabStudent");
     const tabAdmin = document.getElementById("tabAdmin");
     const identifierLabelText = document.getElementById("identifierLabelText");
     const identifierHint = document.getElementById("identifierHint");
     const cedulaInput = document.getElementById("cedulaInput");
-    const submitBtn = document.getElementById("submitBtn");
+    const submitBtnText = document.getElementById("submitBtnText");
     const alertBox = document.getElementById("loginAlertBox");
     const registerPromptRow = document.getElementById("registerPromptRow");
 
@@ -40,9 +28,8 @@
       if (identifierLabelText) identifierLabelText.textContent = "Cédula de Identidad";
       if (identifierHint) identifierHint.textContent = "Estudiantes";
       if (cedulaInput) cedulaInput.placeholder = "27450892";
-      if (submitBtn && !submitBtn.disabled) {
-        submitBtn.innerHTML = `<span id="submitBtnText">Ingresar como Estudiante</span>${ARROW_SVG}`;
-      }
+      if (submitBtnText) submitBtnText.textContent = "Ingresar como Estudiante";
+      // El enlace de registro es para Estudiantes
       if (registerPromptRow) registerPromptRow.style.display = "flex";
     } else {
       if (tabAdmin) tabAdmin.classList.add("active");
@@ -50,9 +37,8 @@
       if (identifierLabelText) identifierLabelText.textContent = "Cédula de Identidad";
       if (identifierHint) identifierHint.textContent = "Personal Docente / Administrativo";
       if (cedulaInput) cedulaInput.placeholder = "14230890";
-      if (submitBtn && !submitBtn.disabled) {
-        submitBtn.innerHTML = `<span id="submitBtnText">Ingresar como Personal</span>${ARROW_SVG}`;
-      }
+      if (submitBtnText) submitBtnText.textContent = "Ingresar como Personal";
+      // El personal institucional es gestionado internamente
       if (registerPromptRow) registerPromptRow.style.display = "none";
     }
   };
@@ -80,59 +66,67 @@
     }
   };
 
-  function showAlert(htmlMessage) {
-    const alertBox = document.getElementById("loginAlertBox");
-    if (!alertBox) return;
-    alertBox.innerHTML = htmlMessage;
-    alertBox.classList.remove("hidden");
-  }
-
-  window.addEventListener("pageshow", function () {
-    restoreSubmitButton();
-  });
-
-  document.addEventListener("DOMContentLoaded", function () {
-    restoreSubmitButton();
-
+  window.handleLogin = function () {
     const form = document.getElementById("loginForm");
-    if (!form) return;
+    const docType = document.getElementById("docType");
+    const cedulaInput = document.getElementById("cedulaInput");
+    const passwordInput = document.getElementById("passwordInput");
+    const alertBox = document.getElementById("loginAlertBox");
+    const submitBtn = document.getElementById("submitBtn");
 
-    form.addEventListener("submit", function (event) {
-      const cedulaInput = document.getElementById("cedulaInput");
-      const passwordInput = document.getElementById("passwordInput");
-      const submitBtn = document.getElementById("submitBtn");
+    const cedula = cedulaInput ? cedulaInput.value.trim() : "";
+    const pass = passwordInput ? passwordInput.value.trim() : "";
+    const nationality = docType ? docType.value : "V";
 
-      const cedula = cedulaInput ? cedulaInput.value.trim() : "";
-      const pass = passwordInput ? passwordInput.value.trim() : "";
-
-      if (!cedula || !pass) {
-        event.preventDefault();
-        showAlert(
-          "<strong>Error de autenticación:</strong> Ingrese su número de cédula y contraseña institucional."
-        );
-        return;
+    if (!cedula || !pass) {
+      if (alertBox) {
+        alertBox.innerHTML =
+          "<strong>Error de autenticación:</strong> Ingrese su número de cédula y contraseña institucional.";
+        alertBox.classList.remove("hidden");
       }
+      return;
+    }
 
-      if (cedula.length < 6) {
-        event.preventDefault();
-        showAlert(
-          "<strong>Error de documento:</strong> El número de cédula debe tener al menos 6 dígitos."
-        );
-        return;
+    if (cedula.length < 6) {
+      if (alertBox) {
+        alertBox.innerHTML =
+          "<strong>Error de documento:</strong> El número de cédula debe tener al menos 6 dígitos.";
+        alertBox.classList.remove("hidden");
       }
+      return;
+    }
 
-      if (pass.length < 6) {
-        event.preventDefault();
-        showAlert(
-          "<strong>Error de seguridad:</strong> La contraseña debe tener al menos 6 caracteres."
-        );
-        return;
+    if (pass.length < 6) {
+      if (alertBox) {
+        alertBox.innerHTML =
+          "<strong>Error de seguridad:</strong> La contraseña debe tener al menos 6 caracteres.";
+        alertBox.classList.remove("hidden");
       }
+      return;
+    }
 
+    if (alertBox) alertBox.classList.add("hidden");
+
+    const originalContent = submitBtn ? submitBtn.innerHTML : "";
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = "<span>Validando credenciales...</span>";
+    }
+
+    setTimeout(() => {
       if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.innerHTML = "<span>Validando credenciales...</span>";
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalContent;
       }
-    });
-  });
+
+      const destEstudiante = form ? form.getAttribute("data-destino-estudiante") : "/dashboard/estudiante";
+      const destPersonal = form ? form.getAttribute("data-destino-personal") : "/dashboard/profesor";
+
+      if (currentRole === "student") {
+        window.location.href = destEstudiante || "/dashboard/estudiante";
+      } else {
+        window.location.href = destPersonal || "/dashboard/profesor";
+      }
+    }, 600);
+  };
 })();

@@ -1,3 +1,4 @@
+/** Contenido institucional: pilares doctrinales con imágenes y catálogo de carreras por nivel formativo. */
 export interface Pillar {
   id: string;
   number: string;

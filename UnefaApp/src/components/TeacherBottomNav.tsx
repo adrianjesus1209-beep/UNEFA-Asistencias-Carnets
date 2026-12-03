@@ -1,3 +1,4 @@
+/** Tab bar del docente: Clase activa con pill teal, Actas y Perfil. */
 import React from 'react';
 import { View, Text, Pressable, Platform, StyleSheet } from 'react-native';
 import { Radio, FileText, User } from 'lucide-react-native';
@@ -6,7 +7,6 @@ export type TeacherTab = 'inicio' | 'clase' | 'actas' | 'perfil';
 
 interface TeacherBottomNavProps {
   activeTab?: TeacherTab;
-  onPressInicio?: () => void;
   onPressClase?: () => void;
   onPressActas?: () => void;
   onPressPerfil?: () => void;
@@ -16,7 +16,10 @@ const TEAL = '#0d9488';
 
 export function TeacherBottomNav({
   activeTab = 'clase',
+<<<<<<< HEAD
   onPressInicio,
+=======
+>>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
   onPressClase,
   onPressActas,
   onPressPerfil,
@@ -45,13 +48,22 @@ export function TeacherBottomNav({
         styles.bar,
         Platform.OS === 'ios' ? styles.iosPadding : styles.androidPadding,
       ]}>
+<<<<<<< HEAD
       {/* Clase activa / Inicio — acción primaria con pill teal */}
+=======
+      {/* Clase activa — acción primaria con pill teal */}
+>>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
       <Pressable
         style={styles.tab}
         accessibilityRole="tab"
         accessibilityState={{ selected: isClaseActive }}
+<<<<<<< HEAD
         accessibilityLabel="Inicio y clase activa"
         onPress={handlePressPrimary}>
+=======
+        accessibilityLabel="Clase activa"
+        onPress={onPressClase}>
+>>>>>>> 7e00441284ba172c624db2b5d465c909838b1069
         <View style={[styles.clasePill, isClaseActive && styles.clasePillActive]}>
           <Radio
             size={18}

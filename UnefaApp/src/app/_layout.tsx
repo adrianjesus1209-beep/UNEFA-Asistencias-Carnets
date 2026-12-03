@@ -1,4 +1,4 @@
-// src/app/_layout.tsx
+/** Raíz Expo Router: providers de SafeArea y tema, splash screen y Stack de pantallas con transición fade. */
 import '@/global.css';
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';
@@ -9,12 +9,12 @@ import { AppThemeProvider } from '@/context/ThemeContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { AlertProvider } from '@/context/AlertContext';
 
-// Previene el ocultamiento automático de la pantalla de inicio
+// Previene el ocultamiento automatico de la pantalla de inicio
 SplashScreen.preventAutoHideAsync();
 
-/**
- * Configuración del navegador principal y transición de pantallas.
- */
+
+// Configuracion del navegador principal y transicion de pantallas.
+
 function RootNavigator() {
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
@@ -41,7 +41,7 @@ function RootNavigator() {
 }
 
 /**
- * Componente raíz con proveedores de contexto y tema global.
+ * Componente raiz con proveedores de contexto y tema global.
  */
 export default function RootLayout() {
   return (
