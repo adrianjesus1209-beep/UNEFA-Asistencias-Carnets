@@ -1,9 +1,11 @@
 {{-- Validación de inscripciones por sección y control de materias arrastradas (section_enrollment) --}}
+@include('partials.dashboard.coord-responsive-styles')
+
 @php
     $inscripciones = [
         ['id' => 101, 'estudiante' => 'Carlos Eduardo González', 'cedula' => 'V-28.450.129', 'seccion' => '01S-2610-D1', 'materia' => 'Ingeniería de Software II', 'is_dragged' => false, 'validated_by_coordinator' => false, 'estado' => 'Pendiente', 'clase' => 'bg-unefa-gold/20 text-unefa-gold-dark'],
         ['id' => 102, 'estudiante' => 'Luis Fernando Mendoza', 'cedula' => 'V-29.874.310', 'seccion' => '01S-2610-N1', 'materia' => 'Bases de Datos I', 'is_dragged' => true, 'validated_by_coordinator' => false, 'estado' => 'Pendiente', 'clase' => 'bg-[#ffdad6] text-[#93000a]'],
-        ['id' => 103, 'estudiante' => 'Ana Gabriela Torres', 'cedula' => 'V-30.120.441', 'seccion' => '02S-2612-D1', 'materia' => 'Arquitectura de Software', 'is_dragged' => false, 'validated_by_coordinator' => true, 'estado' => 'Validado', 'clase' => 'bg-unefa-green/10 text-[#047857]'],
+        ['id' => 103, 'estudiante' => 'Ana Gabriela Torres', 'cedula' => 'V-30.120.441', 'seccion' => '02S-2612-D1', 'materia' => 'Arquitectura de Software', 'is_dragged' => false, 'validated_by_coordinator' => true, 'estado' => 'Validado', 'clase' => 'bg-[#d1fae5] text-[#065f46]'],
     ];
 @endphp
 
@@ -13,7 +15,7 @@
     'fecha' => 'Periodo Académico 2026-II',
 ])
 
-<section aria-label="Resumen de matrícula" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+<section aria-label="Resumen de matrícula" class="coord-kpi-grid-3">
     @include('partials.dashboard.kpi-card', [
         'titulo' => 'Inscripciones Activas',
         'valor' => '342',
@@ -37,15 +39,15 @@
     ])
 </section>
 
-<section aria-labelledby="coordEnrollmentsTitle" class="bg-white rounded-2xl border border-border-primary shadow-sm overflow-hidden">
+<section aria-labelledby="coordEnrollmentsTitle" class="bg-white rounded-xl border-[1.5px] border-border-primary shadow-panel overflow-hidden">
     <div class="px-5 py-4 border-b border-border-primary">
-        <span class="text-[0.68rem] font-extrabold uppercase tracking-wider text-unefa-blue">Tabla section_enrollment</span>
-        <h2 id="coordEnrollmentsTitle" class="text-sm font-black text-unefa-navy mt-0.5">Listado de Inscripciones en Carrera</h2>
-        <p class="text-xs text-text-muted">Valida la carga académica y verifica prelaciones y materias arrastradas (`is_dragged`).</p>
+        <h2 id="coordEnrollmentsTitle" class="text-base font-extrabold text-unefa-navy">Listado de Inscripciones en Carrera</h2>
+        <p class="text-xs text-text-muted mt-0.5">Valida la carga académica inscrita y verifica prelaciones o materias de arrastre.</p>
     </div>
 
-    <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse text-xs">
+    <div class="coord-table-wrap" tabindex="0" role="region" aria-labelledby="coordEnrollmentsTitle">
+        <table class="coord-table text-left text-xs">
+            <caption class="sr-only">Listado de inscripciones pendientes y validadas</caption>
             <thead class="bg-bg-secondary text-text-muted uppercase font-bold">
                 <tr>
                     <th scope="col" class="px-4 py-3">Estudiante</th>
@@ -61,23 +63,23 @@
                 @foreach ($inscripciones as $row)
                     <tr>
                         <th scope="row" class="px-4 py-3 font-bold text-unefa-navy">{{ $row['estudiante'] }}</th>
-                        <td class="px-4 py-3 font-mono text-text-secondary">{{ $row['cedula'] }}</td>
-                        <td class="px-4 py-3 font-mono font-bold">{{ $row['seccion'] }}</td>
-                        <td class="px-4 py-3">{{ $row['materia'] }}</td>
-                        <td class="px-4 py-3 font-semibold">{{ $row['is_dragged'] ? 'Sí (Arrastre)' : 'No' }}</td>
-                        <td class="px-4 py-3">
+                        <td data-label="Cédula" class="px-4 py-3 font-mono text-text-secondary">{{ $row['cedula'] }}</td>
+                        <td data-label="Sección" class="px-4 py-3 font-mono font-bold">{{ $row['seccion'] }}</td>
+                        <td data-label="Asignatura" class="px-4 py-3">{{ $row['materia'] }}</td>
+                        <td data-label="Arrastre" class="px-4 py-3 font-semibold">{{ $row['is_dragged'] ? 'Sí (Arrastre)' : 'No' }}</td>
+                        <td data-label="Estado" class="px-4 py-3">
                             <span class="px-2.5 py-1 rounded-full font-extrabold {{ $row['clase'] }}">{{ $row['estado'] }}</span>
                         </td>
-                        <td class="px-4 py-3 text-right">
+                        <td data-label="Acción" class="coord-cell-actions px-4 py-3 text-right">
                             @if(!$row['validated_by_coordinator'])
                                 {{-- TODO(backend): conectar con controlador para actualizar section_enrollment.validated_by_coordinator y status --}}
-                                <form method="POST" action="{{ route('coordinador.inscripciones.validar') }}" class="inline-flex items-center gap-1.5">
+                                <form method="POST" action="{{ route('coordinador.inscripciones.validar') }}" class="coord-action-form inline-flex items-center justify-end gap-1.5">
                                     @csrf
                                     <input type="hidden" name="enrollment_id" value="{{ $row['id'] }}">
-                                    <button type="submit" name="decision" value="approve" class="px-3 py-1.5 rounded-lg bg-unefa-navy text-white font-bold cursor-pointer hover:bg-unefa-navy-soft">
+                                    <button type="submit" name="decision" value="approve" class="min-h-[2.5rem] px-3 py-1.5 rounded-lg bg-unefa-navy text-white font-bold cursor-pointer hover:bg-unefa-navy-soft">
                                         Validar
                                     </button>
-                                    <button type="submit" name="decision" value="reject" class="px-3 py-1.5 rounded-lg bg-[#ffdad6] text-[#93000a] font-bold cursor-pointer hover:bg-unefa-red hover:text-white">
+                                    <button type="submit" name="decision" value="reject" class="min-h-[2.5rem] px-3 py-1.5 rounded-lg bg-[#ffdad6] text-[#93000a] font-bold cursor-pointer hover:bg-unefa-red hover:text-white">
                                         Rechazar
                                     </button>
                                 </form>

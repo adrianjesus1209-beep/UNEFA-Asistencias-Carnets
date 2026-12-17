@@ -1,14 +1,15 @@
 {{-- Sección Mi Carnet Digital del Coordinador Académico (credential.view_own) --}}
-<div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
-    <div>
-        <h1 class="text-2xl sm:text-[1.75rem] font-black tracking-tight text-unefa-navy">Mi Carnet Digital</h1>
-        <p class="text-sm text-text-muted mt-1">Credencial institucional de Coordinación Académica con QR dinámico firmado (<span class="font-mono">HMAC-SHA256</span>).</p>
-    </div>
-</div>
+@include('partials.dashboard.coord-responsive-styles')
 
-<div class="grid grid-cols-1 lg:grid-cols-[7fr_5fr] gap-6 items-start">
+@include('partials.dashboard.page-header', [
+    'titulo' => 'Mi Carnet Digital',
+    'descripcionHtml' => 'Credencial institucional de Coordinación Académica con QR dinámico firmado (<span class="font-mono">HMAC-SHA256</span>).',
+    'fecha' => 'Vigencia ' . ($titular['vigencia'] ?? '31/12/2026'),
+])
+
+<div class="coord-two-col coord-two-col-carnet">
     {{-- Plantilla Oficial Carnet --}}
-    <section aria-label="Credencial oficial de coordinación" class="bg-white border-[1.5px] border-border-primary rounded-xl shadow-panel overflow-hidden">
+    <section aria-label="Credencial oficial de coordinación" class="coord-panel bg-white border-[1.5px] border-border-primary rounded-xl shadow-panel overflow-hidden">
         <div role="tablist" aria-label="Lado del carnet" id="cardSideTablist" class="grid grid-cols-2 bg-bg-tertiary border-b border-border-primary">
             <button
                 type="button"
@@ -16,7 +17,7 @@
                 role="tab"
                 aria-selected="true"
                 tabindex="0"
-                class="tab-btn py-3.5 px-4 text-sm font-extrabold text-text-muted cursor-pointer border-r border-border-primary"
+                class="tab-btn min-h-[2.75rem] py-3.5 px-4 text-sm font-extrabold text-text-muted cursor-pointer border-r border-border-primary"
             >
                 Anverso (Frente)
             </button>
@@ -26,13 +27,13 @@
                 role="tab"
                 aria-selected="false"
                 tabindex="-1"
-                class="tab-btn py-3.5 px-4 text-sm font-extrabold text-text-muted cursor-pointer"
+                class="tab-btn min-h-[2.75rem] py-3.5 px-4 text-sm font-extrabold text-text-muted cursor-pointer"
             >
                 Reverso (Validez)
             </button>
         </div>
 
-        <div class="p-6 sm:p-8 bg-bg-secondary/60 flex items-center justify-center">
+        <div class="coord-panel-body p-4 sm:p-6 bg-bg-secondary/60 flex items-center justify-center">
             <div id="panelAnverso" role="tabpanel" aria-labelledby="tabAnverso" class="w-full flex justify-center">
                 @include('partials.dashboard.carnet-card', [
                     'modo' => 'anverso',
@@ -46,11 +47,11 @@
             </div>
 
             <div id="panelReverso" role="tabpanel" aria-labelledby="tabReverso" hidden class="w-full max-w-[34rem] bg-white border-2 border-unefa-navy rounded-xl overflow-hidden shadow-md">
-                <div class="bg-unefa-navy text-white px-5 py-3 border-b-4 border-unefa-gold flex justify-between text-xs font-extrabold">
+                <div class="bg-unefa-navy text-white px-5 py-3 border-b-4 border-unefa-gold flex flex-wrap justify-between gap-2 text-xs font-extrabold">
                     <span class="text-unefa-gold uppercase">Acreditación de Coordinación Académica</span>
                     <span class="font-mono">{{ $titular['serial'] ?? 'COORD-SIS-2026' }}</span>
                 </div>
-                <div class="p-6 text-xs text-text-secondary leading-relaxed space-y-3">
+                <div class="p-5 sm:p-6 text-xs text-text-secondary leading-relaxed space-y-3">
                     <p class="font-semibold text-unefa-navy">Esta credencial acredita al portador como Coordinador Académico activo de la UNEFA, autorizado para la gestión académica, validación de recaudos y emisión de credenciales.</p>
                     <p>Credencial vigente hasta el <strong>{{ $titular['vigencia'] ?? '31/12/2026' }}</strong>.</p>
                 </div>
@@ -59,16 +60,16 @@
     </section>
 
     {{-- Columna Derecha: QR Dinámico --}}
-    <section aria-labelledby="coordQrTitle" class="bg-white border-[1.5px] border-border-primary rounded-xl p-5 sm:p-6 shadow-panel">
-        <div class="flex items-start justify-between gap-2 mb-4">
+    <section aria-labelledby="coordQrTitle" class="coord-panel bg-white border-[1.5px] border-border-primary rounded-xl p-5 sm:p-6 shadow-panel">
+        <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
             <div>
                 <h2 id="coordQrTitle" class="text-base font-extrabold text-unefa-navy">Código QR Dinámico de Identificación</h2>
                 <p class="text-xs text-text-muted mt-0.5">Rotación automática cada 60 segundos (TTL 90 s)</p>
             </div>
-            <span class="px-2.5 py-1 rounded-full bg-[#d1fae5] text-[#065f46] text-[0.7rem] font-extrabold">● HMAC-SHA256</span>
+            <span class="px-2.5 py-1 rounded-full bg-[#d1fae5] text-[#065f46] text-[0.7rem] font-extrabold shrink-0">● HMAC-SHA256</span>
         </div>
-        <div class="flex flex-col items-center p-4 rounded-lg bg-bg-secondary border border-border-primary">
-            <div class="p-2 bg-white rounded-lg border-2 border-unefa-navy">
+        <div class="coord-panel-body flex flex-col items-center justify-center p-4 rounded-lg bg-bg-secondary border border-border-primary">
+            <div class="p-2 bg-white rounded-lg border-2 border-unefa-navy max-w-full">
                 @include('partials.dashboard.qr-svg', ['id' => 'cardDynamicQrSvg', 'tamano' => 186])
             </div>
             <div class="w-full mt-4">

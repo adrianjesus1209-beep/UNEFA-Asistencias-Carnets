@@ -125,16 +125,16 @@
                         </div>
 
                         <!-- Formulario de Acceso -->
+                        {{-- TODO(backend): autenticar credenciales y redirigir según el rol activo de la sesión en user_role (estudiante, profesor, coordinador, director, super-admin) --}}
                         <form 
                             class="login-form" 
                             id="loginForm" 
                             method="POST" 
-                            action="#" 
-                            onsubmit="event.preventDefault(); handleLogin();" 
+                            action="{{ route('login.submit') }}" 
                             novalidate 
-                            data-destino-estudiante="{{ route('dashboard', ['rol' => 'estudiante']) }}" 
-                            data-destino-personal="{{ route('dashboard', ['rol' => 'profesor']) }}"
                         >
+                            @csrf
+                            <input type="hidden" id="loginModalityInput" name="modality" value="student">
                             
                             <!-- Input Cédula de Identidad -->
                             <div class="form-group">
@@ -143,14 +143,14 @@
                                     <span class="form-label-hint" id="identifierHint">Estudiantes</span>
                                 </div>
                                 <div class="input-cedula-group">
-                                    <select id="docType" name="nacionalidad" aria-label="Nacionalidad del documento">
+                                    <select id="docType" name="id_type" aria-label="Nacionalidad del documento">
                                         <option value="V">V-</option>
                                         <option value="E">E-</option>
                                     </select>
                                     <input 
                                         type="text" 
                                         id="cedulaInput" 
-                                        name="cedula"
+                                        name="id_number"
                                         inputmode="numeric" 
                                         maxlength="9" 
                                         placeholder="27450892" 
@@ -166,10 +166,13 @@
                             <div class="form-group">
                                 <div class="form-label-row">
                                     <label for="passwordInput">Contraseña Institucional</label>
-                                    <a class="form-link-forgot" href="#" onclick="alert('Contacte al departamento de Telemática o Control de Estudios para restablecer su clave.'); return false;">
+                                    <button type="button" class="form-link-forgot" onclick="toggleForgotNote()" style="background: transparent; border: 0; cursor: pointer; padding: 0;">
                                         ¿Olvidó su contraseña?
-                                    </a>
+                                    </button>
                                 </div>
+                                <p id="forgotPwdNote" class="hidden" style="margin: 0.35rem 0 0.5rem; font-size: 0.72rem; color: #475569;">
+                                    Contacte a Soporte Técnico TI o Control de Estudios para gestionar el código de restablecimiento.
+                                </p>
                                 <div class="input-password-group">
                                     <input 
                                         type="password" 
@@ -225,6 +228,12 @@
                                 </a>
                                 <a href="{{ route('dashboard', ['rol' => 'coordinador']) }}" style="display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.45rem 0.5rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 0.72rem; font-weight: 700; color: #b45309; text-decoration: none;">
                                     <span>Coordinador</span>
+                                </a>
+                                <a href="{{ route('dashboard', ['rol' => 'director']) }}" style="display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.45rem 0.5rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 0.72rem; font-weight: 700; color: #002855; text-decoration: none;">
+                                    <span>Director</span>
+                                </a>
+                                <a href="{{ route('dashboard', ['rol' => 'super-admin']) }}" style="grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.45rem 0.5rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 0.72rem; font-weight: 700; color: #4338ca; text-decoration: none;">
+                                    <span>Super Administrador</span>
                                 </a>
                             </div>
                         </div>

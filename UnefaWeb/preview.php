@@ -83,6 +83,11 @@ if ($resuelto === null) {
     exit;
 }
 
+if (isset($resuelto['redirect'])) {
+    header('Location: ' . $resuelto['redirect'], true, 302);
+    exit;
+}
+
 $vista = $resuelto['vista'];
 
 try {

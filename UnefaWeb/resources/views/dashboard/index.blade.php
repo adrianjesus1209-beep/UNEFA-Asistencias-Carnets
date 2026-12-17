@@ -119,7 +119,7 @@
             'insigniaClase' => 'border-unefa-gold bg-unefa-gold text-unefa-navy font-black',
             'tituloMenu' => 'Gestión de Cátedra',
             'canalBadge' => 'STAFF',
-            'tituloNotificaciones' => 'Sala Docente (Socket.IO)',
+            'tituloNotificaciones' => 'Sala Docente',
             'tituloLogout' => '¿Cerrar sesión docente?',
             'mensajeLogout' => 'Se revocará su sesión activa en Redis y se desconectará su suscripción a las salas de aula en tiempo real.',
             'mensajeExpirada' => 'Tu sesión docente se cerró automáticamente tras 10 minutos de inactividad (RF-05). Inicia sesión nuevamente por la pestaña Personal.',
@@ -312,32 +312,208 @@
                 ],
             ],
         ],
+        'director' => [
+            'tituloRol' => 'Director',
+            'marcaHeader' => 'UNEFA · DIRECCIÓN',
+            'subtituloHeader' => 'Rectorado / Dirección Institucional',
+            'insigniaRol' => 'ROL: DIRECTOR',
+            'insigniaClase' => 'border-unefa-gold bg-unefa-gold text-unefa-navy font-black',
+            'tituloMenu' => 'Dirección Institucional',
+            'canalBadge' => 'DIRECCIÓN',
+            'usuario' => [
+                'nombreHeader' => 'Gral. Rafael Mendoza',
+                'nombreMovil' => 'Gral. Rafael Mendoza',
+                'nombreCorto' => 'Gral. Rafael E. Mendoza V.',
+                'nombreCompleto' => 'Rafael Eduardo Mendoza Valera',
+                'cedula' => 'V-09.845.210',
+                'subtituloMovil' => 'V-09.845.210 · Dirección',
+                'cargo' => 'Director Institucional',
+                'carrera' => 'Dirección General',
+                'carreraCodigo' => 'DIR-NAC-01',
+                'nucleo' => 'Sede Central UNEFA',
+                'serial' => 'UNEFA-2026-DIR-000012',
+                'vigencia' => '31/12/2026',
+            ],
+            'menu' => [
+                ['clave' => 'inicio', 'etiqueta' => 'Inicio y Métricas', 'icono' => 'home'],
+                ['clave' => 'coordinadores', 'etiqueta' => 'Asignar Coordinadores', 'icono' => 'users'],
+                ['clave' => 'carnet', 'etiqueta' => 'Mi Carnet Digital', 'icono' => 'id-card'],
+            ],
+            'notificaciones' => [
+                ['titulo' => 'Carrera sin coordinador asignado', 'detalle' => 'Ingeniería de Sistemas (SYS-ING) aún no tiene coordinador asignado.', 'noLeida' => true],
+                ['titulo' => 'Período 2026-1 activo', 'detalle' => 'Seguimiento global de matrículas y asistencias habilitado.', 'noLeida' => false],
+            ],
+            'secciones' => [
+                'inicio' => [
+                    'vista' => 'dashboard.sections.director.inicio',
+                    'tituloPagina' => 'Panel de Dirección Institucional — UNEFA',
+                    'descripcionPagina' => 'Indicadores institucionales, carreras y resumen ejecutivo',
+                    'breadcrumbs' => [
+                        ['texto' => 'Inicio'],
+                        ['texto' => 'Panel de Dirección'],
+                    ],
+                ],
+                'coordinadores' => [
+                    'vista' => 'dashboard.sections.director.coordinadores',
+                    'tituloPagina' => 'Asignación de Coordinadores — UNEFA Dirección',
+                    'descripcionPagina' => 'Designación de coordinadores de carrera con validación de PIN institucional',
+                    'breadcrumbs' => [
+                        ['texto' => 'Inicio', 'url' => null],
+                        ['texto' => 'Asignar Coordinadores'],
+                    ],
+                ],
+                'carnet' => [
+                    'vista' => 'dashboard.sections.director.carnet',
+                    'tituloPagina' => 'Mi Carnet Digital — UNEFA Dirección',
+                    'descripcionPagina' => 'Credencial digital institucional del Director con código QR dinámico',
+                    'breadcrumbs' => [
+                        ['texto' => 'Inicio', 'url' => null],
+                        ['texto' => 'Mi Carnet Digital'],
+                    ],
+                ],
+            ],
+        ],
+        'super-admin' => [
+            'tituloRol' => 'Super Administrador',
+            'marcaHeader' => 'UNEFA · SOPORTE TI',
+            'subtituloHeader' => 'Soporte Técnico Central · Seguridad y Auditoría',
+            'insigniaRol' => 'ROL: SUPER ADMIN',
+            'insigniaClase' => 'border-unefa-gold bg-unefa-gold text-unefa-navy font-black',
+            'tituloMenu' => 'Administración TI',
+            'canalBadge' => 'SOPORTE TI',
+            'usuario' => [
+                'nombreHeader' => 'Administrador TI',
+                'nombreMovil' => 'Administrador Principal',
+                'nombreCorto' => 'Administrador Principal S. U.',
+                'nombreCompleto' => 'Administrador Principal Sistemas UNEFA',
+                'cedula' => 'V-00.000.000',
+                'subtituloMovil' => 'V-00.000.000 · Soporte TI',
+                'cargo' => 'Super Administrador TI',
+                'carrera' => 'Ingeniería de Sistemas',
+                'carreraCodigo' => 'SYS-ING',
+                'nucleo' => 'Sede Central UNEFA',
+                'serial' => 'CARNET-ADMIN-0001',
+                'vigencia' => '31/12/2027',
+            ],
+            'menu' => [
+                ['clave' => 'inicio', 'etiqueta' => 'Inicio y Estado', 'icono' => 'home'],
+                ['clave' => 'carreras', 'etiqueta' => 'Carreras y Coordinadores', 'icono' => 'users'],
+                ['clave' => 'seguridad-pin', 'etiqueta' => 'PIN y Verificación 2FA', 'icono' => 'shield'],
+                ['clave' => 'auditoria', 'etiqueta' => 'Auditoría y Bitácora', 'icono' => 'file-lines'],
+                ['clave' => 'respaldos', 'etiqueta' => 'Respaldos del Sistema', 'icono' => 'download'],
+                ['clave' => 'carnet', 'etiqueta' => 'Mi Carnet Digital', 'icono' => 'id-card'],
+            ],
+            'notificaciones' => [
+                ['titulo' => 'Respaldo programado', 'detalle' => 'Última copia verificada hace 6 horas en almacenamiento seguro.', 'noLeida' => true],
+                ['titulo' => 'Alertas de acceso', 'detalle' => '4 intentos fallidos de inicio de sesión registrados hoy.', 'noLeida' => true],
+            ],
+            'secciones' => [
+                'inicio' => [
+                    'vista' => 'dashboard.sections.super-admin.inicio',
+                    'tituloPagina' => 'Panel de Soporte Técnico — UNEFA',
+                    'descripcionPagina' => 'Estado general del sistema, métricas globales y resumen operativo',
+                    'breadcrumbs' => [
+                        ['texto' => 'Inicio'],
+                        ['texto' => 'Estado del Sistema'],
+                    ],
+                ],
+                'carreras' => [
+                    'vista' => 'dashboard.sections.super-admin.carreras',
+                    'tituloPagina' => 'Carreras y Coordinadores — UNEFA Soporte TI',
+                    'descripcionPagina' => 'Alta y edición de carreras académicas y designación de coordinadores',
+                    'breadcrumbs' => [
+                        ['texto' => 'Inicio', 'url' => null],
+                        ['texto' => 'Carreras y Coordinadores'],
+                    ],
+                ],
+                'seguridad-pin' => [
+                    'vista' => 'dashboard.sections.super-admin.seguridad-pin',
+                    'tituloPagina' => 'PIN y Verificación 2FA — UNEFA Soporte TI',
+                    'descripcionPagina' => 'Consulta y restablecimiento de PIN institucional y códigos de verificación',
+                    'breadcrumbs' => [
+                        ['texto' => 'Inicio', 'url' => null],
+                        ['texto' => 'PIN y Verificación 2FA'],
+                    ],
+                ],
+                'auditoria' => [
+                    'vista' => 'dashboard.sections.super-admin.auditoria',
+                    'tituloPagina' => 'Auditoría y Bitácora — UNEFA Soporte TI',
+                    'descripcionPagina' => 'Consulta de solo lectura de bitácora del sistema e intentos fallidos',
+                    'breadcrumbs' => [
+                        ['texto' => 'Inicio', 'url' => null],
+                        ['texto' => 'Auditoría y Bitácora'],
+                    ],
+                ],
+                'respaldos' => [
+                    'vista' => 'dashboard.sections.super-admin.respaldos',
+                    'tituloPagina' => 'Respaldos del Sistema — UNEFA Soporte TI',
+                    'descripcionPagina' => 'Listado, ejecución y descarga de respaldos institucionales',
+                    'breadcrumbs' => [
+                        ['texto' => 'Inicio', 'url' => null],
+                        ['texto' => 'Respaldos del Sistema'],
+                    ],
+                ],
+                'carnet' => [
+                    'vista' => 'dashboard.sections.super-admin.carnet',
+                    'tituloPagina' => 'Mi Carnet Digital — UNEFA Soporte TI',
+                    'descripcionPagina' => 'Credencial digital institucional de Soporte Técnico Central con QR dinámico',
+                    'breadcrumbs' => [
+                        ['texto' => 'Inicio', 'url' => null],
+                        ['texto' => 'Mi Carnet Digital'],
+                    ],
+                ],
+            ],
+        ],
     ];
 
-    $rol = array_key_exists($rol ?? 'estudiante', $rolesConfig) ? $rol : 'estudiante';
-    $rolMeta = $rolesConfig[$rol];
-    $usuario = $rolMeta['usuario'];
-    $notificaciones = $rolMeta['notificaciones'];
-    $seccionesRol = $rolMeta['secciones'] ?? [];
-    $seccion = array_key_exists($seccion ?? 'inicio', $seccionesRol) ? $seccion : 'inicio';
-    $seccionMeta = $seccionesRol[$seccion] ?? [
-        'vista' => null,
-        'tituloPagina' => 'Panel ' . $rolMeta['tituloRol'] . ' — UNEFA',
-        'descripcionPagina' => 'Panel unificado de UNEFA para el rol ' . $rolMeta['tituloRol'],
-        'breadcrumbs' => [['texto' => 'Inicio'], ['texto' => 'Panel ' . $rolMeta['tituloRol']]],
-    ];
+    $rol = (is_string($rol ?? null) && array_key_exists($rol, $rolesConfig)) ? $rol : null;
 
-    // Resuelve enlaces de breadcrumbs internos del mismo rol.
-    $breadcrumbs = array_map(function ($crumb) use ($rol) {
-        if (!array_key_exists('url', $crumb)) {
-            return $crumb;
-        }
-        $destSeccion = $crumb['url'] ?? 'inicio';
-        return [
-            'texto' => $crumb['texto'],
-            'url' => route('dashboard', ['rol' => $rol, 'seccion' => $destSeccion]),
+    if ($rol === null) {
+        $rolMeta = [
+            'tituloRol' => 'Acceso no autorizado',
+            'marcaHeader' => 'UNEFA · PORTAL',
+            'subtituloHeader' => 'Control de Acceso Institucional',
+            'insigniaRol' => 'ROL NO RECONOCIDO',
+            'tituloMenu' => 'Control de Acceso',
+            'usuario' => ['nombreHeader' => 'Invitado', 'cedula' => ''],
+            'menu' => [],
+            'notificaciones' => [],
         ];
-    }, $seccionMeta['breadcrumbs']);
+        $usuario = $rolMeta['usuario'];
+        $notificaciones = [];
+        $seccion = 'inicio';
+        $seccionMeta = [
+            'vista' => null,
+            'tituloPagina' => 'Acceso Restringido — UNEFA',
+            'descripcionPagina' => 'Rol no reconocido o sesión sin autenticar',
+            'breadcrumbs' => [['texto' => 'Acceso Restringido']],
+        ];
+        $breadcrumbs = $seccionMeta['breadcrumbs'];
+    } else {
+        $rolMeta = $rolesConfig[$rol];
+        $usuario = $rolMeta['usuario'];
+        $notificaciones = $rolMeta['notificaciones'];
+        $seccionesRol = $rolMeta['secciones'] ?? [];
+        $seccion = array_key_exists($seccion ?? 'inicio', $seccionesRol) ? $seccion : 'inicio';
+        $seccionMeta = $seccionesRol[$seccion] ?? [
+            'vista' => null,
+            'tituloPagina' => 'Panel ' . $rolMeta['tituloRol'] . ' — UNEFA',
+            'descripcionPagina' => 'Panel unificado de UNEFA para el rol ' . $rolMeta['tituloRol'],
+            'breadcrumbs' => [['texto' => 'Inicio'], ['texto' => 'Panel ' . $rolMeta['tituloRol']]],
+        ];
+
+        // Resuelve enlaces de breadcrumbs internos del mismo rol.
+        $breadcrumbs = array_map(function ($crumb) use ($rol) {
+            if (!array_key_exists('url', $crumb)) {
+                return $crumb;
+            }
+            $destSeccion = $crumb['url'] ?? 'inicio';
+            return [
+                'texto' => $crumb['texto'],
+                'url' => route('dashboard', ['rol' => $rol, 'seccion' => $destSeccion]),
+            ];
+        }, $seccionMeta['breadcrumbs']);
+    }
 @endphp
 @extends('layouts.dashboard')
 
@@ -360,7 +536,17 @@
 @endsection
 
 @section('content')
-    @if(!empty($seccionMeta['vista']))
+    @if($rol === null)
+        <section aria-labelledby="unknownRoleTitle" class="bg-white border-[1.5px] border-unefa-red rounded-xl p-6 shadow-panel max-w-xl mx-auto">
+            <h1 id="unknownRoleTitle" class="text-xl font-black text-unefa-navy">Rol de acceso no reconocido</h1>
+            <p class="text-sm text-text-muted mt-2">Tu sesión no cuenta con un rol válido en el sistema. Inicia sesión nuevamente para ingresar a tu panel correspondiente.</p>
+            <div class="mt-5">
+                <a href="{{ route('login') }}" class="inline-flex items-center justify-center min-h-[2.75rem] px-5 py-2 rounded-lg bg-unefa-navy text-white text-sm font-extrabold no-underline hover:bg-unefa-navy-soft">
+                    Volver al Inicio de Sesión
+                </a>
+            </div>
+        </section>
+    @elseif(!empty($seccionMeta['vista']))
         @include($seccionMeta['vista'], [
             'rol' => $rol,
             'seccion' => $seccion,

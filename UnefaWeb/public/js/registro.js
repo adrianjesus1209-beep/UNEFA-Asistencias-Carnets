@@ -206,33 +206,9 @@
     if (!form) return;
 
     form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      if (!validateCurrentStep(currentStep)) return;
-
-      const submitBtn = document.getElementById("btnSubmitRegistration");
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.innerHTML = "<span>Procesando registro...</span>";
+      if (!validateCurrentStep(currentStep)) {
+        e.preventDefault();
       }
-
-      setTimeout(() => {
-        const successCard = document.getElementById("signupSuccessCard");
-        const stepPillsContainer = document.getElementById("stepPillsContainer");
-        const registrationCodeBadge = document.getElementById("registrationCodeBadge");
-
-        const randomNum = Math.floor(100000 + Math.random() * 900000);
-        const nivel = document.getElementById("reg_nivel")?.value === "postgrado" ? "POS" : "PRE";
-        if (registrationCodeBadge) {
-          registrationCodeBadge.textContent = `UNEFA-2026-I-${nivel}-${randomNum}`;
-        }
-
-        form.classList.add("hidden");
-        if (stepPillsContainer) stepPillsContainer.classList.add("hidden");
-        if (successCard) {
-          successCard.classList.remove("hidden");
-          successCard.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      }, 700);
     });
 
     updateCareerOptions();

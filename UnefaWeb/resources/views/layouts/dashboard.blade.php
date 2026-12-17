@@ -42,7 +42,7 @@
                     @include('partials.icon', ['name' => 'menu', 'clase' => 'w-[22px] h-[22px]'])
                 </button>
 
-                <a href="{{ route('dashboard', ['rol' => $rol ?? 'estudiante', 'seccion' => 'inicio']) }}" class="flex items-center gap-3 no-underline shrink-0">
+                <a href="{{ !empty($rol) ? route('dashboard', ['rol' => $rol, 'seccion' => 'inicio']) : route('login') }}" class="flex items-center gap-3 no-underline shrink-0">
                     <div class="w-9.5 h-9.5 rounded-full border-2 border-unefa-gold bg-white p-0.5 flex items-center justify-center shrink-0">
                         <img
                             src="{{ asset('img/unefa-logo.webp') }}"
@@ -78,7 +78,7 @@
                     <span>Sesión: <span data-inactivity-timer>10:00</span></span>
                 </div>
 
-                {{-- Campana de Notificaciones Socket.IO --}}
+                {{-- Campana de Notificaciones en tiempo real --}}
                 <div class="relative">
                     <button
                         type="button"
@@ -103,7 +103,7 @@
                         <div class="px-4 py-3 bg-bg-secondary border-b border-border-primary flex items-center justify-between">
                             <div class="flex items-center gap-2">
                                 <span class="w-2 h-2 rounded-full bg-unefa-green" aria-hidden="true"></span>
-                                <span class="text-xs font-extrabold uppercase tracking-wider text-unefa-navy">{{ $rolMeta['tituloNotificaciones'] ?? 'Tiempo Real (Socket.IO)' }}</span>
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-unefa-navy">{{ $rolMeta['tituloNotificaciones'] ?? 'Notificaciones en tiempo real' }}</span>
                             </div>
                             <button type="button" id="markAllNotifRead" class="text-xs font-bold text-unefa-blue hover:underline cursor-pointer bg-transparent border-0">
                                 Marcar leídas
@@ -129,7 +129,7 @@
 
                 {{-- RoleHeaderBadge de Alto Contraste --}}
                 <span class="inline-flex items-center px-2.5 py-1 rounded border-[1.5px] text-[0.72rem] tracking-[0.06em] uppercase {{ $rolMeta['insigniaClase'] ?? 'border-unefa-gold bg-unefa-navy-soft text-unefa-gold font-extrabold' }}">
-                    {{ $rolMeta['insigniaRol'] ?? 'ROL: ESTUDIANTE' }}
+                    {{ $rolMeta['insigniaRol'] ?? 'ROL NO RECONOCIDO' }}
                 </span>
 
                 {{-- Identidad Usuario --}}

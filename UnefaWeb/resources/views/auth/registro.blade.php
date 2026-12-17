@@ -158,8 +158,10 @@
                             </div>
                         </div>
 
-                        <!-- Formulario Multi-Paso -->
-                        <form id="signupMultiForm" novalidate>
+                        <!-- Formulario Multi-Paso (solo preinscripción pública de Estudiantes) -->
+                        {{-- TODO(backend): registrar aspirante como Estudiante (role_id = 5) en profile, user_account y user_role --}}
+                        <form id="signupMultiForm" method="POST" action="{{ route('registro.submit') }}" novalidate>
+                            @csrf
 
                             <!-- ── PASO 01: Identidad y Acceso ────────────────────────────── -->
                             <div class="form-step" id="stepContainer1">
@@ -167,13 +169,14 @@
                                     <div class="form-group">
                                         <label class="form-label" for="reg_cedula">Cédula de Identidad *</label>
                                         <div class="input-cedula-group">
-                                            <select id="reg_docType" aria-label="Nacionalidad del documento">
+                                            <select id="reg_docType" name="id_type" aria-label="Nacionalidad del documento">
                                                 <option value="V">V-</option>
                                                 <option value="E">E-</option>
                                             </select>
                                             <input 
                                                 type="text" 
                                                 id="reg_cedula" 
+                                                name="id_number"
                                                 inputmode="numeric" 
                                                 maxlength="9" 
                                                 placeholder="28450123" 
@@ -190,6 +193,7 @@
                                         <input 
                                             type="tel" 
                                             id="reg_telefono" 
+                                            name="phone"
                                             class="form-input" 
                                             placeholder="04121234567" 
                                             maxlength="11" 
@@ -206,6 +210,7 @@
                                         <input 
                                             type="text" 
                                             id="reg_nombres" 
+                                            name="first_name"
                                             class="form-input" 
                                             placeholder="Ej. Carlos Eduardo" 
                                             required
@@ -218,6 +223,7 @@
                                         <input 
                                             type="text" 
                                             id="reg_apellidos" 
+                                            name="last_name"
                                             class="form-input" 
                                             placeholder="Ej. González Márquez" 
                                             required
@@ -231,6 +237,7 @@
                                     <input 
                                         type="email" 
                                         id="reg_email" 
+                                        name="email"
                                         class="form-input" 
                                         placeholder="estudiante@correo.com" 
                                         required
@@ -245,6 +252,7 @@
                                             <input 
                                                 type="password" 
                                                 id="reg_password" 
+                                                name="password"
                                                 placeholder="••••••••••••" 
                                                 required
                                                 autocomplete="new-password"
@@ -267,6 +275,7 @@
                                             <input 
                                                 type="password" 
                                                 id="reg_confirmPassword" 
+                                                name="password_confirmation"
                                                 placeholder="Repita la contraseña institucional" 
                                                 required
                                                 autocomplete="new-password"
@@ -297,7 +306,7 @@
 
                                 <div class="form-group">
                                     <label class="form-label" for="reg_carrera">Carrera o Programa a Cursar *</label>
-                                    <select id="reg_carrera" class="form-select" required>
+                                    <select id="reg_carrera" name="career_code" class="form-select" required>
                                         <optgroup label="Ingenierías (10 Semestres)">
                                             <option value="ING-SIS">Ingeniería de Sistemas</option>
                                             <option value="ING-TEL">Ingeniería de Telecomunicaciones</option>

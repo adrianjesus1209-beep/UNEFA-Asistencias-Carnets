@@ -45,18 +45,36 @@ if (!function_exists('route')) {
             return '/dashboard/' . rawurlencode((string) $rol) . '/' . rawurlencode((string) $seccion);
         }
 
+        if ($name === 'super-admin.respaldos.descargar') {
+            $archivo = isset($params['archivo']) ? '/' . rawurlencode((string) $params['archivo']) : '';
+            return '/dashboard/super-admin/respaldos/descargar' . $archivo;
+        }
+
         $rutas = [
             'landing' => '/landing',
             'login' => '/login',
+            'login.submit' => '/login',
             'registro' => '/registro',
+            'registro.submit' => '/registro',
             'dashboard.estudiante' => '/dashboard/estudiante',
             'dashboard.profesor' => '/dashboard/profesor',
             'dashboard.coordinador' => '/dashboard/coordinador',
+            'dashboard.director' => '/dashboard/director',
+            'dashboard.super-admin' => '/dashboard/super-admin',
             'coordinador.periodos.estado' => '/dashboard/coordinador/periodos/estado',
             'coordinador.secciones.store' => '/dashboard/coordinador/secciones',
             'coordinador.inscripciones.validar' => '/dashboard/coordinador/inscripciones/validar',
             'coordinador.carnetizacion.revisar' => '/dashboard/coordinador/carnetizacion/revisar',
             'coordinador.carnetizacion.emitir-lote' => '/dashboard/coordinador/carnetizacion/emitir-lote',
+            'director.coordinadores.asignar' => '/dashboard/director/coordinadores/asignar',
+            'director.coordinadores.remover' => '/dashboard/director/coordinadores/remover',
+            'super-admin.carreras.store' => '/dashboard/super-admin/carreras',
+            'super-admin.carreras.update' => '/dashboard/super-admin/carreras/actualizar',
+            'super-admin.coordinadores.asignar' => '/dashboard/super-admin/coordinadores/asignar',
+            'super-admin.seguridad.pin-reset' => '/dashboard/super-admin/seguridad/pin-reset',
+            'super-admin.seguridad.codigo-generar' => '/dashboard/super-admin/seguridad/codigo-generar',
+            'super-admin.seguridad.codigo-invalidar' => '/dashboard/super-admin/seguridad/codigo-invalidar',
+            'super-admin.respaldos.ejecutar' => '/dashboard/super-admin/respaldos/ejecutar',
         ];
 
         if (!isset($rutas[$name])) {
@@ -102,29 +120,42 @@ function unefa_resolver_path(string $path): ?array
         return $mapa[$path];
     }
 
-    $rolesPermitidos = ['estudiante', 'profesor', 'coordinador'];
+    $rolesPermitidos = ['estudiante', 'profesor', 'coordinador', 'director', 'super-admin'];
 
     if ($path === '/dashboard') {
-        $rol = (string) ($_GET['rol'] ?? 'estudiante');
+        $rol = (string) ($_GET['rol'] ?? '');
         $seccion = (string) ($_GET['seccion'] ?? 'inicio');
+
+        if (!in_array($rol, $rolesPermitidos, true)) {
+            return ['redirect' => '/login'];
+        }
 
         return [
             'vista' => 'dashboard.index',
             'data' => [
-                'rol' => in_array($rol, $rolesPermitidos, true) ? $rol : 'estudiante',
+                'rol' => $rol,
                 'seccion' => $seccion ?: 'inicio',
             ],
         ];
     }
 
-    if (preg_match('#^/dashboard/(estudiante|profesor|coordinador)(?:/([a-z0-9-]+))?$#', $path, $coincidencias)) {
+    if (preg_match('#^/dashboard/(estudiante|profesor|coordinador|director|super-admin)(?:/([a-z0-9-]+))?$#', $path, $coincidencias)) {
+        $rol = (string) ($_GET['rol'] ?? $coincidencias[1]);
+        if (!in_array($rol, $rolesPermitidos, true)) {
+            return ['redirect' => '/login'];
+        }
+
         return [
             'vista' => 'dashboard.index',
             'data' => [
-                'rol' => (string) ($_GET['rol'] ?? $coincidencias[1]),
+                'rol' => $rol,
                 'seccion' => (string) ($_GET['seccion'] ?? ($coincidencias[2] ?? 'inicio')),
             ],
         ];
+    }
+
+    if (str_starts_with($path, '/dashboard/')) {
+        return ['redirect' => '/login'];
     }
 
     return null;
