@@ -1,11 +1,12 @@
 {{-- Validación de inscripciones por sección y control de materias arrastradas (section_enrollment) --}}
-@include('partials.dashboard.coord-responsive-styles')
-
 @php
     $inscripciones = [
         ['id' => 101, 'estudiante' => 'Carlos Eduardo González', 'cedula' => 'V-28.450.129', 'seccion' => '01S-2610-D1', 'materia' => 'Ingeniería de Software II', 'is_dragged' => false, 'validated_by_coordinator' => false, 'estado' => 'Pendiente', 'clase' => 'bg-unefa-gold/20 text-unefa-gold-dark'],
         ['id' => 102, 'estudiante' => 'Luis Fernando Mendoza', 'cedula' => 'V-29.874.310', 'seccion' => '01S-2610-N1', 'materia' => 'Bases de Datos I', 'is_dragged' => true, 'validated_by_coordinator' => false, 'estado' => 'Pendiente', 'clase' => 'bg-[#ffdad6] text-[#93000a]'],
         ['id' => 103, 'estudiante' => 'Ana Gabriela Torres', 'cedula' => 'V-30.120.441', 'seccion' => '02S-2612-D1', 'materia' => 'Arquitectura de Software', 'is_dragged' => false, 'validated_by_coordinator' => true, 'estado' => 'Validado', 'clase' => 'bg-[#d1fae5] text-[#065f46]'],
+        ['id' => 104, 'estudiante' => 'Diego Andrés Castillo', 'cedula' => 'V-28.732.190', 'seccion' => '02S-2612-N1', 'materia' => 'Redes y Teleproceso', 'is_dragged' => false, 'validated_by_coordinator' => false, 'estado' => 'Pendiente', 'clase' => 'bg-unefa-gold/20 text-unefa-gold-dark'],
+        ['id' => 105, 'estudiante' => 'María Alejandra Ruiz', 'cedula' => 'V-29.114.602', 'seccion' => '01S-2610-D1', 'materia' => 'Sistemas Operativos', 'is_dragged' => false, 'validated_by_coordinator' => true, 'estado' => 'Validado', 'clase' => 'bg-[#d1fae5] text-[#065f46]'],
+        ['id' => 106, 'estudiante' => 'Jesús Gabriel Paredes', 'cedula' => 'V-28.991.204', 'seccion' => '03S-2614-D1', 'materia' => 'Base de Datos II', 'is_dragged' => true, 'validated_by_coordinator' => false, 'estado' => 'Pendiente', 'clase' => 'bg-[#ffdad6] text-[#93000a]'],
     ];
 @endphp
 
@@ -92,4 +93,5 @@
             </tbody>
         </table>
     </div>
+    @include('partials.dashboard.table-pagination', ['perPage' => 4, 'ariaLabel' => 'Paginación de inscripciones'])
 </section>

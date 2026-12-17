@@ -88,6 +88,7 @@
                 </tbody>
             </table>
         </div>
+        @include('partials.dashboard.table-pagination', ['perPage' => 4, 'ariaLabel' => 'Paginación de sesiones de asistencia'])
         <div id="attendanceTableFooter" class="px-5 py-3 bg-bg-secondary border-t border-border-primary text-xs font-semibold text-text-muted"></div>
     </section>
 </div>

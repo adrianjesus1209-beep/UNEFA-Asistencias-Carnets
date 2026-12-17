@@ -82,6 +82,7 @@
             <tbody id="actRosterBody" class="divide-y divide-border-subtle"></tbody>
         </table>
     </div>
+    @include('partials.dashboard.table-pagination', ['perPage' => 4, 'ariaLabel' => 'Paginación de consolidado de asistencia'])
 </section>
 
 {{-- Modal Vista Previa Oficial Acta PDF --}}

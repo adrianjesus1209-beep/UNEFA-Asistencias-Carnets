@@ -54,87 +54,116 @@
     </a>
 </div>
 
-{{-- Rejilla Semanal Docente --}}
-<section aria-labelledby="docGridTitle" class="bg-white border-[1.5px] border-border-primary rounded-xl shadow-panel overflow-hidden">
-    <div class="px-5 py-4 border-b border-border-primary flex flex-wrap items-center justify-between gap-2">
-        <div>
-            <h2 id="docGridTitle" class="text-base font-extrabold text-unefa-navy">Matriz Horaria Semanal</h2>
-            <p class="text-xs text-text-muted mt-0.5">Haga clic sobre cualquier bloque de cátedra para ver aula, capacidad y abrir sesión.</p>
+{{-- Rejilla Semanal y Resumen de Secciones en Pestañas --}}
+<section data-tabs aria-label="Matriz horaria y resumen de secciones" class="bg-white border-[1.5px] border-border-primary rounded-xl shadow-panel overflow-hidden">
+    <div role="tablist" aria-label="Vistas de carga docente" class="unefa-tablist unefa-tablist-2">
+        <button
+            type="button"
+            id="docWeeklyGridTab"
+            role="tab"
+            aria-selected="true"
+            aria-controls="docWeeklyGridPanel"
+            tabindex="0"
+            class="tab-btn min-h-[2.75rem] py-3 px-4 text-xs font-extrabold text-text-muted cursor-pointer"
+        >
+            Matriz Horaria Semanal
+        </button>
+        <button
+            type="button"
+            id="docSectionsSummaryTab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="docSectionsSummaryPanel"
+            tabindex="-1"
+            class="tab-btn min-h-[2.75rem] py-3 px-4 text-xs font-extrabold text-text-muted cursor-pointer"
+        >
+            Secciones y Avance de Clases
+        </button>
+    </div>
+
+    {{-- Panel 1: Rejilla Semanal Docente --}}
+    <div id="docWeeklyGridPanel" role="tabpanel" aria-labelledby="docWeeklyGridTab">
+        <div class="px-5 py-4 border-b border-border-primary flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h2 id="docGridTitle" class="text-base font-extrabold text-unefa-navy">Matriz Horaria Semanal</h2>
+                <p class="text-xs text-text-muted mt-0.5">Haga clic sobre cualquier bloque de cátedra para ver aula, capacidad y abrir sesión.</p>
+            </div>
+            <span class="text-xs font-mono text-text-muted">GET /api/academic/teachers/me/load</span>
         </div>
-        <span class="text-xs font-mono text-text-muted">GET /api/academic/teachers/me/load</span>
+
+        <div class="overflow-x-auto" tabindex="0" role="region" aria-labelledby="docGridTitle">
+            <table class="w-full min-w-[820px] border-collapse table-fixed">
+                <caption class="sr-only">Matriz horaria semanal de clases asignadas al docente</caption>
+                <thead>
+                    <tr class="bg-bg-secondary border-b border-border-primary text-xs font-extrabold uppercase tracking-wider text-unefa-navy">
+                        <th scope="col" class="w-28 py-3 px-3 text-left border-r border-border-primary">Bloque</th>
+                        <th scope="col" class="py-3 px-3 text-left border-r border-border-primary">Lunes</th>
+                        <th scope="col" class="py-3 px-3 text-left border-r border-border-primary">Martes</th>
+                        <th scope="col" class="py-3 px-3 text-left border-r border-border-primary">Miércoles</th>
+                        <th scope="col" class="py-3 px-3 text-left border-r border-border-primary">Jueves</th>
+                        <th scope="col" class="py-3 px-3 text-left">Viernes</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-border-primary text-xs">
+                    @foreach($bloquesDocente as $fila)
+                        <tr class="h-24 align-top">
+                            <th scope="row" class="px-3 py-3 font-mono font-bold text-unefa-navy bg-bg-secondary/50 border-r border-border-primary text-left">{{ $fila['hora'] }}</th>
+                            @foreach($fila['dias'] as $idx => $celda)
+                                <td class="p-2 {{ $idx < 4 ? 'border-r border-border-primary' : '' }}">
+                                    @if($celda)
+                                        <button type="button" data-sec-modal="{{ $celda['sec'] }}" class="w-full text-left p-2.5 rounded-md border border-border-primary border-l-4 {{ $celda['bg'] }} cursor-pointer">
+                                            <span class="block font-mono text-[0.7rem] font-extrabold {{ $celda['codCls'] }}">{{ $celda['cod'] }}</span>
+                                            <span class="block font-extrabold text-unefa-navy mt-0.5">{{ $celda['materia'] }}</span>
+                                            <span class="block text-[0.7rem] text-text-muted mt-1">{{ $celda['aula'] }}</span>
+                                        </button>
+                                    @endif
+                                </td>
+                            @endforeach
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
     </div>
 
-    <div class="overflow-x-auto" tabindex="0" role="region" aria-labelledby="docGridTitle">
-        <table class="w-full min-w-[820px] border-collapse table-fixed">
-            <caption class="sr-only">Matriz horaria semanal de clases asignadas al docente</caption>
-            <thead>
-                <tr class="bg-bg-secondary border-b border-border-primary text-xs font-extrabold uppercase tracking-wider text-unefa-navy">
-                    <th scope="col" class="w-28 py-3 px-3 text-left border-r border-border-primary">Bloque</th>
-                    <th scope="col" class="py-3 px-3 text-left border-r border-border-primary">Lunes</th>
-                    <th scope="col" class="py-3 px-3 text-left border-r border-border-primary">Martes</th>
-                    <th scope="col" class="py-3 px-3 text-left border-r border-border-primary">Miércoles</th>
-                    <th scope="col" class="py-3 px-3 text-left border-r border-border-primary">Jueves</th>
-                    <th scope="col" class="py-3 px-3 text-left">Viernes</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-border-primary text-xs">
-                @foreach($bloquesDocente as $fila)
-                    <tr class="h-24 align-top">
-                        <th scope="row" class="px-3 py-3 font-mono font-bold text-unefa-navy bg-bg-secondary/50 border-r border-border-primary text-left">{{ $fila['hora'] }}</th>
-                        @foreach($fila['dias'] as $idx => $celda)
-                            <td class="p-2 {{ $idx < 4 ? 'border-r border-border-primary' : '' }}">
-                                @if($celda)
-                                    <button type="button" data-sec-modal="{{ $celda['sec'] }}" class="w-full text-left p-2.5 rounded-md border border-border-primary border-l-4 {{ $celda['bg'] }} cursor-pointer">
-                                        <span class="block font-mono text-[0.7rem] font-extrabold {{ $celda['codCls'] }}">{{ $celda['cod'] }}</span>
-                                        <span class="block font-extrabold text-unefa-navy mt-0.5">{{ $celda['materia'] }}</span>
-                                        <span class="block text-[0.7rem] text-text-muted mt-1">{{ $celda['aula'] }}</span>
-                                    </button>
-                                @endif
+    {{-- Panel 2: Detalle de Secciones Asignadas --}}
+    <div id="docSectionsSummaryPanel" role="tabpanel" aria-labelledby="docSectionsSummaryTab" hidden class="hidden">
+        <div class="px-5 py-4 border-b border-border-primary">
+            <h2 id="secTableTitle" class="text-base font-extrabold text-unefa-navy">Resumen de Secciones y Avance de Clases</h2>
+        </div>
+        <div class="overflow-x-auto" tabindex="0" role="region" aria-labelledby="secTableTitle">
+            <table class="w-full text-left border-collapse text-sm">
+                <caption class="sr-only">Resumen de secciones, avance de sesiones cerradas y promedio de asistencia</caption>
+                <thead>
+                    <tr class="bg-bg-secondary border-b border-border-primary text-[0.72rem] font-extrabold uppercase tracking-wider text-text-muted">
+                        <th scope="col" class="py-3 px-4">Sección</th>
+                        <th scope="col" class="py-3 px-4">Asignatura</th>
+                        <th scope="col" class="py-3 px-4">Turno / Aula</th>
+                        <th scope="col" class="py-3 px-4 text-center">Inscritos</th>
+                        <th scope="col" class="py-3 px-4 text-center">Sesiones Cerradas</th>
+                        <th scope="col" class="py-3 px-4 text-center">% Asistencia</th>
+                        <th scope="col" class="py-3 px-4 text-right">Gestión</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-border-subtle">
+                    @foreach($resumenSecciones as $sec)
+                        <tr class="hover:bg-bg-secondary">
+                            <th scope="row" class="py-3.5 px-4 font-mono text-xs font-extrabold text-unefa-blue">{{ $sec['seccion'] }}</th>
+                            <td class="py-3.5 px-4 font-bold text-unefa-navy">{{ $sec['materia'] }}</td>
+                            <td class="py-3.5 px-4 text-xs text-text-secondary">{{ $sec['turnoAula'] }}</td>
+                            <td class="py-3.5 px-4 text-center font-bold">{{ $sec['inscritos'] }}</td>
+                            <td class="py-3.5 px-4 text-center font-mono">{{ $sec['cerradas'] }}</td>
+                            <td class="py-3.5 px-4 text-center {{ $sec['pctCls'] }}">{{ $sec['pct'] }}</td>
+                            <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                                <a href="{{ route('dashboard', ['rol' => $rol, 'seccion' => 'sesion-activa']) }}" class="px-3 py-1.5 rounded {{ $sec['btnCls'] }} text-xs mr-1.5 no-underline">Sesión</a>
+                                <a href="{{ route('dashboard', ['rol' => $rol, 'seccion' => 'actas']) }}" class="px-3 py-1.5 rounded bg-bg-secondary border border-border-primary text-unefa-navy text-xs font-bold no-underline">Acta</a>
                             </td>
-                        @endforeach
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
-</section>
-
-{{-- Detalle de Secciones Asignadas --}}
-<section aria-labelledby="secTableTitle" class="bg-white border-[1.5px] border-border-primary rounded-xl shadow-panel overflow-hidden">
-    <div class="px-5 py-4 border-b border-border-primary">
-        <h2 id="secTableTitle" class="text-base font-extrabold text-unefa-navy">Resumen de Secciones y Avance de Clases</h2>
-    </div>
-    <div class="overflow-x-auto" tabindex="0" role="region" aria-labelledby="secTableTitle">
-        <table class="w-full text-left border-collapse text-sm">
-            <caption class="sr-only">Resumen de secciones, avance de sesiones cerradas y promedio de asistencia</caption>
-            <thead>
-                <tr class="bg-bg-secondary border-b border-border-primary text-[0.72rem] font-extrabold uppercase tracking-wider text-text-muted">
-                    <th scope="col" class="py-3 px-4">Sección</th>
-                    <th scope="col" class="py-3 px-4">Asignatura</th>
-                    <th scope="col" class="py-3 px-4">Turno / Aula</th>
-                    <th scope="col" class="py-3 px-4 text-center">Inscritos</th>
-                    <th scope="col" class="py-3 px-4 text-center">Sesiones Cerradas</th>
-                    <th scope="col" class="py-3 px-4 text-center">% Asistencia</th>
-                    <th scope="col" class="py-3 px-4 text-right">Gestión</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-border-subtle">
-                @foreach($resumenSecciones as $sec)
-                    <tr class="hover:bg-bg-secondary">
-                        <th scope="row" class="py-3.5 px-4 font-mono text-xs font-extrabold text-unefa-blue">{{ $sec['seccion'] }}</th>
-                        <td class="py-3.5 px-4 font-bold text-unefa-navy">{{ $sec['materia'] }}</td>
-                        <td class="py-3.5 px-4 text-xs text-text-secondary">{{ $sec['turnoAula'] }}</td>
-                        <td class="py-3.5 px-4 text-center font-bold">{{ $sec['inscritos'] }}</td>
-                        <td class="py-3.5 px-4 text-center font-mono">{{ $sec['cerradas'] }}</td>
-                        <td class="py-3.5 px-4 text-center {{ $sec['pctCls'] }}">{{ $sec['pct'] }}</td>
-                        <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                            <a href="{{ route('dashboard', ['rol' => $rol, 'seccion' => 'sesion-activa']) }}" class="px-3 py-1.5 rounded {{ $sec['btnCls'] }} text-xs mr-1.5 no-underline">Sesión</a>
-                            <a href="{{ route('dashboard', ['rol' => $rol, 'seccion' => 'actas']) }}" class="px-3 py-1.5 rounded bg-bg-secondary border border-border-primary text-unefa-navy text-xs font-bold no-underline">Acta</a>
-                        </td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        @include('partials.dashboard.table-pagination', ['perPage' => 3, 'ariaLabel' => 'Paginación de resumen de secciones'])
     </div>
 </section>
 

@@ -154,6 +154,7 @@
                 <tbody id="rosterTableBody" class="divide-y divide-border-subtle"></tbody>
             </table>
         </div>
+        @include('partials.dashboard.table-pagination', ['perPage' => 5, 'ariaLabel' => 'Paginación de nómina de estudiantes'])
     </section>
 </div>
 

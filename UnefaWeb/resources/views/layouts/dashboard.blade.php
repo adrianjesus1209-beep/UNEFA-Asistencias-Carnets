@@ -32,6 +32,7 @@
             }
         }
     </style>
+    @include('partials.dashboard.coord-responsive-styles')
     @stack('styles')
 </head>
 @php

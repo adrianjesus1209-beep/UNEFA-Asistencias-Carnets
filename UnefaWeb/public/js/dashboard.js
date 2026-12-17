@@ -275,6 +275,58 @@
     }
 
     // -------------------------------------------------------------------------
+    // Sistema generico de pestanas accesibles ([data-tabs]) y Carnet
+    // -------------------------------------------------------------------------
+    document.querySelectorAll('[data-tabs]').forEach(function (root) {
+        var tablist = root.querySelector('[role="tablist"]');
+        if (!tablist) return;
+        var tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+        if (!tabs.length) return;
+
+        var activateTab = function (targetTab, shouldFocus) {
+            tabs.forEach(function (tab) {
+                var selected = tab === targetTab;
+                tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+                tab.tabIndex = selected ? 0 : -1;
+                var panelId = tab.getAttribute('aria-controls');
+                var panel = panelId ? document.getElementById(panelId) : null;
+                if (panel) {
+                    panel.hidden = !selected;
+                    panel.classList.toggle('hidden', !selected);
+                    if (selected) {
+                        panel.dispatchEvent(new CustomEvent('unefa:tabshown', { bubbles: true }));
+                    }
+                }
+            });
+            if (shouldFocus) targetTab.focus();
+        };
+
+        tabs.forEach(function (tab) {
+            tab.addEventListener('click', function () {
+                activateTab(tab, false);
+            });
+        });
+
+        tablist.addEventListener('keydown', function (e) {
+            var currentIndex = tabs.indexOf(document.activeElement);
+            if (currentIndex === -1) return;
+            var nextIndex = null;
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                nextIndex = (currentIndex + 1) % tabs.length;
+            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+            } else if (e.key === 'Home') {
+                nextIndex = 0;
+            } else if (e.key === 'End') {
+                nextIndex = tabs.length - 1;
+            }
+            if (nextIndex !== null) {
+                e.preventDefault();
+                activateTab(tabs[nextIndex], true);
+            }
+        });
+    });
+
     // Seccion Carnet: Tabs Anverso/Reverso + Rotacion QR Dinamico
     // -------------------------------------------------------------------------
     var tablist = document.getElementById('cardSideTablist');
@@ -1620,4 +1672,267 @@
             }
         });
     }
+
+    // -------------------------------------------------------------------------
+    // Paginacion universal para todas las tablas + modales de gestion
+    // (bloquea altura y ancho de columnas para evitar cambios de tamano al paginar)
+    // -------------------------------------------------------------------------
+    document.querySelectorAll('[data-table-pagination]').forEach(function (bar) {
+        var container = bar.closest('[role="tabpanel"]') || bar.closest('section') || bar.parentElement;
+        if (!container) return;
+        var table = container.querySelector('table');
+        if (!table || !table.tBodies || !table.tBodies.length) return;
+        var tbody = table.tBodies[0];
+        var wrap = table.closest('.coord-table-wrap') || table.parentElement;
+
+        var perPage = Math.max(1, parseInt(bar.getAttribute('data-per-page') || '4', 10));
+        var currentPage = 1;
+        var summaryEl = bar.querySelector('[data-page-summary]');
+        var prevBtn = bar.querySelector('[data-page-prev]');
+        var nextBtn = bar.querySelector('[data-page-next]');
+        var numbersEl = bar.querySelector('[data-page-numbers]');
+        var lastMeasuredWidth = 0;
+        var locked = false;
+
+        var unlockDimensions = function () {
+            if (wrap) wrap.style.minHeight = '';
+            table.style.tableLayout = '';
+            table.style.minWidth = '';
+            table.style.width = '';
+            if (table.tHead && table.tHead.rows[0]) {
+                Array.from(table.tHead.rows[0].cells).forEach(function (th) {
+                    th.style.width = '';
+                });
+            }
+            locked = false;
+        };
+
+        var measureAndLock = function (dataRows) {
+            if (!wrap || table.offsetParent === null || wrap.clientWidth === 0) return;
+            if (wrap.clientWidth < 460) {
+                unlockDimensions();
+                return;
+            }
+            if (!dataRows.length) return;
+
+            unlockDimensions();
+
+            // Muestra temporalmente todas las filas para medir anchos y alturas reales de todas las paginas
+            dataRows.forEach(function (row) {
+                row.hidden = false;
+                row.classList.remove('hidden');
+            });
+
+            var headCells = table.tHead && table.tHead.rows[0] ? Array.from(table.tHead.rows[0].cells) : [];
+            var wrapWidth = wrap.clientWidth;
+            var naturalTableWidth = table.scrollWidth;
+            var useScrollWidth = naturalTableWidth > wrapWidth;
+            var colWidths = headCells.map(function (th) { return th.getBoundingClientRect().width; });
+            var totalMeasured = colWidths.reduce(function (acc, w) { return acc + w; }, 0) || naturalTableWidth;
+
+            if (headCells.length && totalMeasured > 0) {
+                if (useScrollWidth) {
+                    table.style.minWidth = Math.ceil(naturalTableWidth) + 'px';
+                    headCells.forEach(function (th, i) {
+                        th.style.width = Math.round(colWidths[i]) + 'px';
+                    });
+                } else {
+                    table.style.width = '100%';
+                    headCells.forEach(function (th, i) {
+                        th.style.width = ((colWidths[i] / totalMeasured) * 100).toFixed(4) + '%';
+                    });
+                }
+                table.style.tableLayout = 'fixed';
+            }
+
+            var maxRowHeight = 0;
+            dataRows.forEach(function (row) {
+                var h = row.getBoundingClientRect().height;
+                if (h > maxRowHeight) maxRowHeight = h;
+            });
+
+            var headHeight = table.tHead ? table.tHead.getBoundingClientRect().height : 0;
+            var footHeight = table.tFoot ? table.tFoot.getBoundingClientRect().height : 0;
+            var extraY = Math.max(0, wrap.offsetHeight - wrap.clientHeight);
+            var targetRows = Math.min(perPage, dataRows.length);
+
+            if (maxRowHeight > 0) {
+                wrap.style.minHeight = Math.ceil(headHeight + footHeight + targetRows * maxRowHeight + extraY) + 'px';
+            }
+
+            lastMeasuredWidth = wrapWidth;
+            locked = true;
+        };
+
+        var renderPage = function (resetToFirst, forceRemeasure) {
+            if (resetToFirst) currentPage = 1;
+            var allRows = Array.from(tbody.querySelectorAll('tr'));
+            var isEmptyPlaceholder = allRows.length === 1 && allRows[0].querySelector('td[colspan]');
+            var dataRows = isEmptyPlaceholder ? [] : allRows;
+
+            if (forceRemeasure || !locked) {
+                measureAndLock(dataRows);
+            }
+
+            var total = dataRows.length;
+            var totalPages = Math.max(1, Math.ceil(total / perPage));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            var startIdx = (currentPage - 1) * perPage;
+            var endIdx = Math.min(startIdx + perPage, total);
+
+            dataRows.forEach(function (row, idx) {
+                var show = idx >= startIdx && idx < endIdx;
+                row.hidden = !show;
+                row.classList.toggle('hidden', !show);
+            });
+
+            if (isEmptyPlaceholder && allRows[0]) {
+                allRows[0].hidden = false;
+                allRows[0].classList.remove('hidden');
+            }
+
+            if (summaryEl) {
+                summaryEl.textContent = total === 0
+                    ? 'Sin registros para mostrar'
+                    : 'Mostrando ' + (startIdx + 1) + '–' + endIdx + ' de ' + total + ' registros';
+            }
+
+            if (prevBtn) prevBtn.disabled = currentPage <= 1 || total === 0;
+            if (nextBtn) nextBtn.disabled = currentPage >= totalPages || total === 0;
+
+            if (numbersEl) {
+                numbersEl.textContent = '';
+                for (var p = 1; p <= totalPages; p++) {
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'coord-page-btn' + (p === currentPage ? ' is-active' : '');
+                    btn.textContent = String(p);
+                    btn.setAttribute('aria-label', 'Página ' + p);
+                    if (p === currentPage) btn.setAttribute('aria-current', 'page');
+                    (function (pageNum) {
+                        btn.addEventListener('click', function () {
+                            currentPage = pageNum;
+                            renderPage(false, false);
+                        });
+                    })(p);
+                    numbersEl.appendChild(btn);
+                }
+            }
+        };
+
+        if (prevBtn) {
+            prevBtn.addEventListener('click', function () {
+                if (currentPage > 1) {
+                    currentPage -= 1;
+                    renderPage(false, false);
+                }
+            });
+        }
+        if (nextBtn) {
+            nextBtn.addEventListener('click', function () {
+                currentPage += 1;
+                renderPage(false, false);
+            });
+        }
+
+        if (typeof MutationObserver === 'function') {
+            var observer = new MutationObserver(function () {
+                renderPage(true, true);
+            });
+            observer.observe(tbody, { childList: true });
+        }
+
+        if (typeof ResizeObserver === 'function' && wrap) {
+            var resizeObs = new ResizeObserver(function () {
+                if (wrap.clientWidth > 0 && Math.abs(wrap.clientWidth - lastMeasuredWidth) > 2) {
+                    renderPage(false, true);
+                }
+            });
+            resizeObs.observe(wrap);
+        }
+
+        document.addEventListener('unefa:tabshown', function (e) {
+            if (e.target && e.target.contains(table)) {
+                renderPage(false, true);
+            }
+        });
+
+        renderPage(false, true);
+    });
+
+    document.querySelectorAll('[data-close-dialog]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var dlg = document.getElementById(btn.getAttribute('data-close-dialog'));
+            if (dlg && dlg.open) dlg.close();
+        });
+    });
+
+    document.querySelectorAll('[data-open-coord-review]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var dlg = document.getElementById('coordReviewDocDialog');
+            if (!dlg) return;
+            var idInput = document.getElementById('reviewDocId');
+            var userEl = document.getElementById('reviewDocUser');
+            var detailEl = document.getElementById('reviewDocDetail');
+            var obsEl = document.getElementById('reviewDocObs');
+            if (idInput) idInput.value = btn.getAttribute('data-doc-id') || '';
+            if (userEl) userEl.textContent = btn.getAttribute('data-doc-user') || '';
+            if (detailEl) detailEl.textContent = btn.getAttribute('data-doc-detail') || '';
+            if (obsEl) obsEl.value = '';
+            dlg.showModal();
+        });
+    });
+
+    document.querySelectorAll('[data-open-dir-assign]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var dlg = document.getElementById('dirAssignCoordDialog');
+            var sel = document.getElementById('dirCareerId');
+            if (sel && btn.getAttribute('data-career-id')) {
+                sel.value = btn.getAttribute('data-career-id');
+            }
+            if (dlg) dlg.showModal();
+        });
+    });
+
+    document.querySelectorAll('[data-open-dir-remove]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var dlg = document.getElementById('dirRemoveCoordDialog');
+            if (!dlg) return;
+            var cId = document.getElementById('removeCareerId');
+            var uId = document.getElementById('removeCoordId');
+            var lbl = document.getElementById('removeCareerLabel');
+            var pin = document.getElementById('removeSecurityPin');
+            if (cId) cId.value = btn.getAttribute('data-career-id') || '';
+            if (uId) uId.value = btn.getAttribute('data-coord-id') || '';
+            if (lbl) lbl.textContent = (btn.getAttribute('data-career-name') || '') + ' — ' + (btn.getAttribute('data-coord-name') || '');
+            if (pin) pin.value = '';
+            dlg.showModal();
+        });
+    });
+
+    document.querySelectorAll('[data-open-sa-edit-career]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var dlg = document.getElementById('saEditCareerDialog');
+            if (!dlg) return;
+            var idIn = document.getElementById('saEditCareerId');
+            var codeIn = document.getElementById('saEditCareerCode');
+            var nameIn = document.getElementById('saEditCareerName');
+            if (idIn) idIn.value = btn.getAttribute('data-career-id') || '';
+            if (codeIn) codeIn.value = btn.getAttribute('data-career-code') || '';
+            if (nameIn) nameIn.value = btn.getAttribute('data-career-name') || '';
+            dlg.showModal();
+        });
+    });
+
+    document.querySelectorAll('[data-open-sa-pin-reset]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var dlg = document.getElementById('saPinResetDialog');
+            var sel = document.getElementById('saPinUser');
+            if (sel && btn.getAttribute('data-user-id')) {
+                sel.value = btn.getAttribute('data-user-id');
+            }
+            if (dlg) dlg.showModal();
+        });
+    });
 })();

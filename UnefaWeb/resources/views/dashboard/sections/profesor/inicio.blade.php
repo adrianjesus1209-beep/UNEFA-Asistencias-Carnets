@@ -185,6 +185,7 @@
                     </tbody>
                 </table>
             </div>
+            @include('partials.dashboard.table-pagination', ['perPage' => 3, 'ariaLabel' => 'Paginación de secciones asignadas'])
         </section>
     </div>
 

@@ -1,11 +1,11 @@
 {{-- Gestión de respaldos del sistema (permiso system.backup; sin descargas simuladas) --}}
-@include('partials.dashboard.coord-responsive-styles')
-
 @php
     $respaldos = [
         ['archivo' => 'respaldo_unefa_2026_12_16_0400.sql.gz', 'fecha' => '2026-12-16 04:00:01', 'tamano' => '18.4 MB', 'origen' => 'Automático diario', 'estado' => 'Verificado'],
         ['archivo' => 'respaldo_unefa_2026_12_15_0400.sql.gz', 'fecha' => '2026-12-15 04:00:02', 'tamano' => '18.1 MB', 'origen' => 'Automático diario', 'estado' => 'Verificado'],
         ['archivo' => 'respaldo_unefa_2026_12_14_1630.sql.gz', 'fecha' => '2026-12-14 16:30:14', 'tamano' => '17.9 MB', 'origen' => 'Manual Soporte TI', 'estado' => 'Verificado'],
+        ['archivo' => 'respaldo_unefa_2026_12_13_0400.sql.gz', 'fecha' => '2026-12-13 04:00:00', 'tamano' => '17.8 MB', 'origen' => 'Automático diario', 'estado' => 'Verificado'],
+        ['archivo' => 'respaldo_unefa_2026_12_12_0400.sql.gz', 'fecha' => '2026-12-12 04:00:03', 'tamano' => '17.6 MB', 'origen' => 'Automático diario', 'estado' => 'Verificado'],
     ];
 @endphp
 
@@ -22,13 +22,15 @@
             <p class="text-xs text-text-muted mt-0.5">Ejecuta un nuevo respaldo o descarga un archivo existente desde el servidor autorizado.</p>
         </div>
 
-        {{-- TODO(backend): permiso system.backup — generar respaldo real de la base de datos y registrar evento en audit_log --}}
-        <form method="POST" action="{{ route('super-admin.respaldos.ejecutar') }}">
-            @csrf
-            <button type="submit" class="px-4 py-2 rounded-lg bg-unefa-navy text-white text-xs font-extrabold cursor-pointer hover:bg-unefa-navy-soft whitespace-nowrap">
-                Generar Respaldo Ahora
-            </button>
-        </form>
+        <div class="coord-header-actions">
+            {{-- TODO(backend): permiso system.backup — generar respaldo real de la base de datos y registrar evento en audit_log --}}
+            <form method="POST" action="{{ route('super-admin.respaldos.ejecutar') }}">
+                @csrf
+                <button type="submit" class="px-4 py-2 rounded-lg bg-unefa-navy text-white text-xs font-extrabold cursor-pointer hover:bg-unefa-navy-soft whitespace-nowrap">
+                    Generar Respaldo Ahora
+                </button>
+            </form>
+        </div>
     </div>
 
     <div class="coord-table-wrap" tabindex="0" role="region" aria-labelledby="saBackupsTableTitle">
@@ -68,4 +70,5 @@
             </tbody>
         </table>
     </div>
+    @include('partials.dashboard.table-pagination', ['perPage' => 4, 'ariaLabel' => 'Paginación de respaldos'])
 </section>

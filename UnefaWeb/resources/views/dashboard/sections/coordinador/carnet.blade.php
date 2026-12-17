@@ -1,5 +1,4 @@
 {{-- Sección Mi Carnet Digital del Coordinador Académico (credential.view_own) --}}
-@include('partials.dashboard.coord-responsive-styles')
 
 @include('partials.dashboard.page-header', [
     'titulo' => 'Mi Carnet Digital',

@@ -135,6 +135,7 @@
                     </tbody>
                 </table>
             </div>
+            @include('partials.dashboard.table-pagination', ['perPage' => 3, 'ariaLabel' => 'Paginación de clases de hoy'])
         </section>
     </div>
 
