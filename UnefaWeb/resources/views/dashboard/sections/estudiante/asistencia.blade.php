@@ -6,7 +6,7 @@
     </div>
     <div class="flex flex-wrap items-center gap-3">
         <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#d1fae5] text-[#065f46] text-xs font-extrabold">
-            ● Sincronizado en tiempo real (Socket.IO)
+            ● Sincronizado en tiempo real
         </span>
         <label for="periodFilter" class="sr-only">Periodo académico</label>
         <select id="periodFilter" class="h-10 px-3 rounded-lg bg-white border border-border-primary text-xs font-extrabold text-unefa-navy">
@@ -32,7 +32,7 @@
         'borde' => 'border-t-unefa-navy',
     ])
     @include('partials.dashboard.kpi-card', [
-        'titulo' => 'Tardanzas (LATE)',
+        'titulo' => 'Tardanzas',
         'valor' => '3',
         'subtitulo' => 'Registro fuera de tolerancia',
         'borde' => 'border-t-unefa-gold',

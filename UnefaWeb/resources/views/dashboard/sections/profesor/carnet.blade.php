@@ -65,7 +65,7 @@
                 ])
             </div>
 
-            <div id="panelReverso" role="tabpanel" aria-labelledby="tabReverso" hidden class="w-full max-w-[34rem] bg-white border-2 border-unefa-navy rounded-xl overflow-hidden shadow-md">
+            <div id="panelReverso" role="tabpanel" aria-labelledby="tabReverso" hidden class="hidden w-full max-w-[34rem] bg-white border-2 border-unefa-navy rounded-xl overflow-hidden shadow-md">
                 <div class="bg-unefa-navy text-white px-5 py-3 border-b-4 border-unefa-gold flex justify-between text-xs font-extrabold">
                     <span class="text-unefa-gold uppercase">Acreditación de Personal Docente</span>
                     <span class="font-mono">{{ $titular['serial'] ?? 'UNEFA-2026-DOC-001248' }}</span>

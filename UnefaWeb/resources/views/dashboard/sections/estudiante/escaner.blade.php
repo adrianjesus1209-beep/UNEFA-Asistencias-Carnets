@@ -8,7 +8,7 @@
     {{-- Columna Principal: Visor de Camara y Resultado --}}
     <section aria-labelledby="scannerPanelTitle" class="bg-white border-[1.5px] border-border-primary rounded-xl shadow-panel overflow-hidden">
         <div class="px-5 py-3.5 border-b border-border-primary flex flex-wrap items-center justify-between gap-3 bg-bg-secondary">
-            <div class="flex items-center gap-2.5">
+            <div class="flex flex-wrap items-center gap-2.5">
                 <h2 id="scannerPanelTitle" class="sr-only">Visor de cámara web para código QR</h2>
                 <label for="cameraSelect" class="sr-only">Seleccionar cámara web</label>
                 <select id="cameraSelect" class="h-10 px-3 rounded-lg bg-white border border-border-primary text-xs font-bold text-unefa-navy">
@@ -38,7 +38,7 @@
                     </div>
                 </div>
 
-                <div class="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
+                <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-unefa-red text-white text-[0.7rem] font-black tracking-wider uppercase">
                         ● LIVE · 1080p
                     </span>

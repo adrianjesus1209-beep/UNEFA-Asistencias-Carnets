@@ -57,36 +57,36 @@
                 >
             </div>
 
-            <div class="flex flex-col gap-2">
-                <h2 class="text-lg font-black text-unefa-navy leading-snug uppercase">{{ $nombre }}</h2>
+            <div class="flex flex-col gap-2 min-w-0">
+                <h2 class="text-lg font-black text-unefa-navy leading-snug uppercase" style="overflow-wrap: anywhere;">{{ $nombre }}</h2>
                 <dl class="grid grid-cols-1 gap-1.5 text-sm">
-                    <div class="flex gap-2">
-                        <dt class="font-bold text-text-muted">C.I.:</dt>
+                    <div class="flex flex-wrap gap-2">
+                        <dt class="font-bold text-text-muted shrink-0">C.I.:</dt>
                         <dd class="font-mono font-extrabold text-unefa-navy">{{ $cedula }}</dd>
                     </div>
-                    <div class="flex gap-2">
-                        <dt class="font-bold text-text-muted">{{ $campoPrincipalEtiqueta }}</dt>
-                        <dd class="font-bold text-unefa-blue">{{ $campoPrincipalValor }}</dd>
+                    <div class="flex flex-wrap gap-2">
+                        <dt class="font-bold text-text-muted shrink-0">{{ $campoPrincipalEtiqueta }}</dt>
+                        <dd class="font-bold text-unefa-blue min-w-0">{{ $campoPrincipalValor }}</dd>
                     </div>
-                    <div class="flex gap-2">
-                        <dt class="font-bold text-text-muted">Núcleo:</dt>
+                    <div class="flex flex-wrap gap-2">
+                        <dt class="font-bold text-text-muted shrink-0">Núcleo:</dt>
                         <dd class="font-semibold text-text-secondary">{{ $nucleo }}</dd>
                     </div>
-                    <div class="flex gap-2">
-                        <dt class="font-bold text-text-muted">Serial:</dt>
+                    <div class="flex flex-wrap gap-2">
+                        <dt class="font-bold text-text-muted shrink-0">Serial:</dt>
                         <dd class="font-mono text-xs font-bold text-unefa-navy">{{ $serial }}</dd>
                     </div>
-                    <div class="flex gap-2">
-                        <dt class="font-bold text-text-muted">Vigencia:</dt>
+                    <div class="flex flex-wrap gap-2">
+                        <dt class="font-bold text-text-muted shrink-0">Vigencia:</dt>
                         <dd class="font-mono text-xs font-bold text-text-secondary">{{ $vigencia }}</dd>
                     </div>
                 </dl>
 
-                <div class="pt-2 flex items-center justify-between gap-2">
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#d1fae5] text-[#065f46] border border-unefa-green text-[0.72rem] font-extrabold uppercase tracking-wider">
+                <div class="pt-2 flex flex-wrap items-center justify-between gap-2">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#d1fae5] text-[#065f46] border border-unefa-green text-[0.72rem] font-extrabold uppercase tracking-wider whitespace-nowrap">
                         ✓ Vigente · Aprobado
                     </span>
-                    <span class="text-[0.68rem] font-mono text-text-muted">CR80 · 300 DPI</span>
+                    <span class="text-[0.68rem] font-mono text-text-muted whitespace-nowrap">CR80 · 300 DPI</span>
                 </div>
             </div>
         </div>

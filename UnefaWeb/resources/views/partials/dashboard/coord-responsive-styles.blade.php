@@ -134,7 +134,13 @@
         .coord-section-form {
             grid-template-columns: repeat(3, minmax(0, 1fr));
         }
-        .coord-two-col-carnet {
+        body.sidebar-collapsed .coord-two-col.coord-two-col-carnet {
+            grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        }
+    }
+
+    @media (min-width: 1140px) {
+        .coord-two-col.coord-two-col-carnet {
             grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
         }
     }
@@ -149,7 +155,7 @@
         .coord-kpi-grid-4 {
             grid-template-columns: repeat(4, minmax(0, 1fr));
         }
-        .coord-two-col {
+        .coord-two-col:not(.coord-two-col-carnet) {
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }
     }

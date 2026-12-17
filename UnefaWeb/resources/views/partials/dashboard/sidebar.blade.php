@@ -18,9 +18,21 @@
             <p class="text-xs font-mono text-unefa-gold">{{ $subtituloMovil }}</p>
         </div>
 
-        <p class="px-4 mb-2 text-[0.68rem] font-extrabold uppercase tracking-[0.12em] text-[#b0c6ff]/70">
-            {{ $tituloMenu ?? 'Navegación Académica' }}
-        </p>
+        <div class="px-4 mb-2 flex items-center justify-between gap-2">
+            <p class="text-[0.68rem] font-extrabold uppercase tracking-[0.12em] text-[#b0c6ff]/70">
+                {{ $tituloMenu ?? 'Navegación Académica' }}
+            </p>
+            <button
+                type="button"
+                id="sidebarCollapseBtn"
+                class="hidden lg:inline-flex items-center gap-1 px-2 py-1 rounded bg-unefa-navy-soft border border-white/15 text-[0.68rem] font-bold text-[#d8e3fb] hover:text-white cursor-pointer"
+                aria-label="Contraer menú lateral"
+                title="Contraer menú lateral"
+            >
+                @include('partials.icon', ['name' => 'arrow-left', 'clase' => 'w-3.5 h-3.5'])
+                <span>Contraer</span>
+            </button>
+        </div>
 
         <ul class="list-none p-0 m-0 flex flex-col gap-0.5">
             @if(!empty($rol) && !empty($menu))

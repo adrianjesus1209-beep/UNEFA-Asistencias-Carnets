@@ -106,6 +106,23 @@
         });
     }
 
+    var sidebarCollapseBtn = document.getElementById('sidebarCollapseBtn');
+    var SIDEBAR_STORAGE_KEY = 'unefa_sidebar_collapsed';
+
+    function isDesktopViewport() {
+        return window.matchMedia('(min-width: 1024px)').matches;
+    }
+
+    function setDesktopSidebarCollapsed(collapsed) {
+        document.body.classList.toggle('sidebar-collapsed', collapsed);
+        if (mobileToggle && isDesktopViewport()) {
+            mobileToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        }
+        try {
+            window.localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0');
+        } catch (e) {}
+    }
+
     function setSidebarOpen(open) {
         if (!sidebar || !sidebarBackdrop || !mobileToggle) return;
         sidebar.classList.toggle('-translate-x-full', !open);
@@ -113,10 +130,33 @@
         mobileToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
 
+    if (isDesktopViewport()) {
+        try {
+            if (window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1') {
+                setDesktopSidebarCollapsed(true);
+            } else if (mobileToggle) {
+                mobileToggle.setAttribute('aria-expanded', 'true');
+            }
+        } catch (e) {}
+    } else if (mobileToggle) {
+        mobileToggle.setAttribute('aria-expanded', 'false');
+    }
+
     if (mobileToggle) {
         mobileToggle.addEventListener('click', function () {
+            if (isDesktopViewport()) {
+                var isCollapsed = document.body.classList.contains('sidebar-collapsed');
+                setDesktopSidebarCollapsed(!isCollapsed);
+                return;
+            }
             var isOpen = mobileToggle.getAttribute('aria-expanded') === 'true';
             setSidebarOpen(!isOpen);
+        });
+    }
+    if (sidebarCollapseBtn) {
+        sidebarCollapseBtn.addEventListener('click', function () {
+            setDesktopSidebarCollapsed(true);
+            if (mobileToggle) mobileToggle.focus();
         });
     }
     if (sidebarBackdrop) {
@@ -124,6 +164,20 @@
             setSidebarOpen(false);
         });
     }
+    window.addEventListener('resize', function () {
+        if (isDesktopViewport()) {
+            if (sidebarBackdrop) sidebarBackdrop.classList.add('hidden');
+            if (mobileToggle) {
+                mobileToggle.setAttribute(
+                    'aria-expanded',
+                    document.body.classList.contains('sidebar-collapsed') ? 'false' : 'true'
+                );
+            }
+        } else if (mobileToggle && sidebar) {
+            var isDrawerOpen = !sidebar.classList.contains('-translate-x-full');
+            mobileToggle.setAttribute('aria-expanded', isDrawerOpen ? 'true' : 'false');
+        }
+    });
 
     function setNotifOpen(open) {
         if (!notifPopover || !notifToggle) return;
@@ -237,7 +291,9 @@
             tabReverso.setAttribute('aria-selected', isFront ? 'false' : 'true');
             tabReverso.tabIndex = isFront ? -1 : 0;
             panelAnverso.hidden = !isFront;
+            panelAnverso.classList.toggle('hidden', !isFront);
             panelReverso.hidden = isFront;
+            panelReverso.classList.toggle('hidden', isFront);
         };
 
         tabAnverso.addEventListener('click', function () { selectSide('anverso'); });

@@ -62,7 +62,7 @@
             </div>
 
             {{-- REVERSO --}}
-            <div id="panelReverso" role="tabpanel" aria-labelledby="tabReverso" hidden class="w-full flex justify-center">
+            <div id="panelReverso" role="tabpanel" aria-labelledby="tabReverso" hidden class="hidden w-full flex justify-center">
                 <div class="w-full max-w-[34rem] bg-white border-2 border-unefa-navy rounded-xl overflow-hidden shadow-md">
                     <div class="bg-unefa-navy text-white px-5 py-3 border-b-4 border-unefa-gold flex items-center justify-between">
                         <span class="text-xs font-extrabold uppercase tracking-wider text-unefa-gold">Condiciones de Uso y Verificación</span>
@@ -136,7 +136,7 @@
         <section aria-labelledby="photoValidationTitle" class="bg-white border-[1.5px] border-border-primary rounded-xl p-5 sm:p-6 shadow-panel">
             <h2 id="photoValidationTitle" class="text-base font-extrabold text-unefa-navy mb-4">Estado de Validación Fotográfica</h2>
 
-            <ol class="grid grid-cols-3 gap-2 list-none p-0 m-0 text-center">
+            <ol class="grid grid-cols-1 sm:grid-cols-3 gap-2 list-none p-0 m-0 text-center">
                 <li class="p-3 rounded-lg bg-[#d1fae5]/40 border border-unefa-green">
                     <span class="w-7 h-7 rounded-full bg-unefa-green text-white font-extrabold text-xs flex items-center justify-center mx-auto mb-1.5">✓</span>
                     <span class="block text-xs font-extrabold text-unefa-navy">Foto Cargada</span>

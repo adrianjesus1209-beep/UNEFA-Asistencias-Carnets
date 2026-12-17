@@ -88,7 +88,7 @@
         @include('partials.dashboard.kpi-card', [
             'compacta' => true,
             'titulo' => 'Sesión en Curso',
-            'insignia' => '1 Abierta (OPEN)',
+            'insignia' => '1 Abierta',
             'subtitulo' => 'Aula B-204 · 24/32 presentes',
             'borde' => 'border-t-unefa-gold',
         ])
@@ -142,7 +142,7 @@
 
         {{-- Tabla de Secciones Asignadas --}}
         <section aria-labelledby="docenteClasesTitle" class="bg-white border-[1.5px] border-border-primary rounded-xl shadow-panel overflow-hidden">
-            <div class="px-5 py-4 border-b border-border-primary flex items-center justify-between gap-4">
+            <div class="px-5 py-4 border-b border-border-primary flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h2 id="docenteClasesTitle" class="text-base font-extrabold text-unefa-navy">Secciones Asignadas — Periodo 2026-II</h2>
                     <p class="text-xs text-text-muted mt-0.5">Acceso directo a apertura de sesión, asistencia y actas oficiales PDF.</p>

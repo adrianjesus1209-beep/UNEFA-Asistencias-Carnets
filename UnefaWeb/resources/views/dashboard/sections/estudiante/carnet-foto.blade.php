@@ -15,7 +15,7 @@
 <div class="grid grid-cols-1 lg:grid-cols-[7fr_5fr] gap-6 items-start">
     {{-- Columna Izquierda: Editor Interactivo 3:4 --}}
     <section aria-labelledby="editorTitle" class="bg-white border-[1.5px] border-border-primary rounded-xl shadow-panel overflow-hidden">
-        <div class="px-5 py-4 border-b border-border-primary flex items-center justify-between gap-3">
+        <div class="px-5 py-4 border-b border-border-primary flex flex-wrap items-center justify-between gap-3">
             <h2 id="editorTitle" class="text-base font-extrabold text-unefa-navy">Editor de Recorte (3:4)</h2>
             <label
                 for="photoFileInput"
@@ -116,7 +116,7 @@
             </p>
         </div>
 
-        <div class="flex items-center justify-end gap-3 pt-1">
+        <div class="flex flex-wrap items-center justify-end gap-3 pt-1">
             <a
                 href="{{ route('dashboard', ['rol' => $rol, 'seccion' => 'carnet']) }}"
                 class="inline-flex items-center justify-center min-h-[2.85rem] px-5 py-2.5 rounded-lg bg-white border-[1.5px] border-border-primary text-unefa-navy text-sm font-extrabold hover:bg-bg-secondary no-underline"

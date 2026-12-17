@@ -7,6 +7,31 @@
     <meta name="description" content="@yield('descripcion', 'Portal institucional de la Universidad Nacional Experimental Politécnica de la Fuerza Armada Nacional Bolivariana.')" />
     <link rel="icon" type="image/png" href="{{ asset('assets/img/logos/logo_unefa.png') }}" />
     <link rel="stylesheet" href="{{ asset('css/app.css') }}" />
+    <style>
+        /* Garantiza que el atributo [hidden] prevalezca sobre utilidades .flex/.grid y controla el colapso del sidebar */
+        [hidden]:where(:not([hidden="until-found"])) {
+            display: none !important;
+        }
+        body.unefa-portal {
+            overflow-x: clip;
+        }
+        #notifPopover {
+            max-width: calc(100vw - 1.5rem);
+        }
+        #dashboardSidebar {
+            transition: transform 220ms ease, width 220ms ease, opacity 180ms ease;
+        }
+        @media (min-width: 1024px) {
+            body.sidebar-collapsed #dashboardSidebar {
+                width: 0 !important;
+                min-width: 0 !important;
+                border-right-width: 0 !important;
+                overflow: hidden !important;
+                opacity: 0 !important;
+                pointer-events: none !important;
+            }
+        }
+    </style>
     @stack('styles')
 </head>
 @php
@@ -28,21 +53,22 @@
 
     {{-- Barra Institucional Superior Fija --}}
     <header class="sticky top-0 z-50 w-full bg-unefa-navy text-white border-b-2 border-unefa-gold">
-        <div class="h-16 px-4 lg:px-6 flex items-center justify-between gap-4">
-            {{-- Izquierda: Boton movil + Identidad UNEFA --}}
-            <div class="flex items-center gap-3 min-w-0">
+        <div class="h-16 px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
+            {{-- Izquierda: Boton colapsar/abrir sidebar + Identidad UNEFA --}}
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                 <button
                     type="button"
                     id="mobileSidebarToggle"
-                    class="inline-flex lg:hidden items-center justify-center w-11 h-11 rounded-md bg-unefa-navy-soft border border-white/15 text-white cursor-pointer"
-                    aria-label="Abrir menú lateral"
-                    aria-expanded="false"
+                    class="inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-md bg-unefa-navy-soft border border-white/15 text-white hover:bg-unefa-blue cursor-pointer shrink-0 transition-colors"
+                    aria-label="Alternar menú lateral"
+                    aria-expanded="true"
                     aria-controls="dashboardSidebar"
+                    title="Mostrar u ocultar menú lateral"
                 >
-                    @include('partials.icon', ['name' => 'menu', 'clase' => 'w-[22px] h-[22px]'])
+                    @include('partials.icon', ['name' => 'menu', 'clase' => 'w-[20px] h-[20px]'])
                 </button>
 
-                <a href="{{ !empty($rol) ? route('dashboard', ['rol' => $rol, 'seccion' => 'inicio']) : route('login') }}" class="flex items-center gap-3 no-underline shrink-0">
+                <a href="{{ !empty($rol) ? route('dashboard', ['rol' => $rol, 'seccion' => 'inicio']) : route('login') }}" class="flex items-center gap-2.5 sm:gap-3 no-underline min-w-0">
                     <div class="w-9.5 h-9.5 rounded-full border-2 border-unefa-gold bg-white p-0.5 flex items-center justify-center shrink-0">
                         <img
                             src="{{ asset('img/unefa-logo.webp') }}"
@@ -53,11 +79,11 @@
                             class="w-full h-full object-contain rounded-full"
                         />
                     </div>
-                    <div class="flex flex-col leading-tight">
-                        <span class="text-[0.95rem] sm:text-[1.02rem] font-black tracking-[0.06em] text-white uppercase">
+                    <div class="flex flex-col leading-tight min-w-0">
+                        <span class="text-[0.88rem] sm:text-[1.02rem] font-black tracking-[0.05em] text-white uppercase truncate">
                             {{ $rolMeta['marcaHeader'] ?? 'UNEFA' }}
                         </span>
-                        <span class="hidden sm:block text-[0.68rem] font-semibold tracking-[0.04em] text-[#b0c6ff]">
+                        <span class="hidden sm:block text-[0.68rem] font-semibold tracking-[0.04em] text-[#b0c6ff] truncate">
                             {{ $rolMeta['subtituloHeader'] ?? 'Vicerrectorado Académico · Control de Estudios' }}
                         </span>
                     </div>
@@ -69,7 +95,7 @@
             </div>
 
             {{-- Derecha: Inactividad (RF-05), Notificaciones, Badge de Rol, Usuario --}}
-            <div class="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
                 <div
                     class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-unefa-navy-soft border border-white/15 text-[0.78rem] font-mono font-bold text-[#d8e3fb]"
                     title="Cierre automático tras 10 minutos de inactividad (RF-05)"
@@ -128,7 +154,7 @@
                 </div>
 
                 {{-- RoleHeaderBadge de Alto Contraste --}}
-                <span class="inline-flex items-center px-2.5 py-1 rounded border-[1.5px] text-[0.72rem] tracking-[0.06em] uppercase {{ $rolMeta['insigniaClase'] ?? 'border-unefa-gold bg-unefa-navy-soft text-unefa-gold font-extrabold' }}">
+                <span class="hidden sm:inline-flex items-center px-2.5 py-1 rounded border-[1.5px] text-[0.72rem] tracking-[0.06em] uppercase {{ $rolMeta['insigniaClase'] ?? 'border-unefa-gold bg-unefa-navy-soft text-unefa-gold font-extrabold' }}">
                     {{ $rolMeta['insigniaRol'] ?? 'ROL NO RECONOCIDO' }}
                 </span>
 
@@ -201,7 +227,7 @@
         class="m-auto w-[min(92vw,28rem)] rounded-xl border-2 border-unefa-red bg-white p-6 text-text-primary shadow-2xl"
     >
         <span class="inline-block px-2.5 py-0.5 rounded bg-[#ffdad6] text-[#93000a] text-xs font-extrabold uppercase tracking-wider mb-2">
-            SESION_EXPIRADA_INACTIVIDAD
+            Sesión expirada por inactividad
         </span>
         <h1 id="sessionExpiredTitle" class="text-lg font-extrabold text-unefa-navy">Sesión cerrada por seguridad</h1>
         <p class="mt-2 text-sm text-text-muted leading-relaxed">

@@ -79,7 +79,7 @@
 
         {{-- Tabla de Clases de Hoy --}}
         <section aria-labelledby="clasesHoyTitle" class="bg-white border-[1.5px] border-border-primary rounded-xl shadow-panel overflow-hidden">
-            <div class="px-5 py-4 border-b border-border-primary flex items-center justify-between gap-4">
+            <div class="px-5 py-4 border-b border-border-primary flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h2 id="clasesHoyTitle" class="text-base font-extrabold text-unefa-navy">Clases de Hoy — Jueves 26 Nov</h2>
                     <p class="text-xs text-text-muted mt-0.5">Sección asignada 01S-2610-D1 · Turno Diurno</p>

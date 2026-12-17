@@ -35,7 +35,7 @@
     {{-- Columna Principal: Visor de Camara y Diagnostico --}}
     <section aria-labelledby="scannerModBTitle" class="bg-white border-[1.5px] border-border-primary rounded-xl shadow-panel overflow-hidden">
         <div class="px-5 py-3.5 border-b border-border-primary bg-bg-secondary flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5">
+            <div class="flex flex-wrap items-center gap-2.5">
                 <h2 id="scannerModBTitle" class="sr-only">Visor de cámara para escanear carnet estudiantil</h2>
                 <select aria-label="Seleccionar cámara" class="h-10 px-3 rounded-lg bg-white border border-border-primary text-xs font-bold text-unefa-navy">
                     <option>Cámara: Webcam HD Integrada</option>
@@ -64,7 +64,7 @@
                     </div>
                 </div>
 
-                <div class="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
+                <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
                     <span class="px-2.5 py-1 rounded bg-unefa-red text-white text-[0.7rem] font-black uppercase">● LIVE · MOD B</span>
                     <span class="px-3 py-1 rounded bg-unefa-navy/90 text-white text-xs font-bold border border-white/15">
                         Enfoque el QR dinámico del carnet (TTL 90s)

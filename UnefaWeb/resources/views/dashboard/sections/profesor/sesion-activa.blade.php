@@ -3,7 +3,7 @@
     <div>
         <div class="flex flex-wrap items-center gap-2 mb-1.5">
             <span id="sessionStateBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-[#d1fae5] text-[#065f46] border border-unefa-green text-xs font-black uppercase tracking-wider">
-                ● SESIÓN ABIERTA (OPEN)
+                ● Sesión Abierta
             </span>
             <span class="px-2.5 py-0.5 rounded bg-bg-tertiary text-unefa-blue font-mono text-xs font-extrabold">ING-SIS-601 · Sec. 01S-2610-D1</span>
             <span class="text-xs font-semibold text-text-muted">Aula B-204 · Tolerancia: 15 min</span>
@@ -39,7 +39,7 @@
 {{-- Aviso de Auditoria cuando la sesion ya esta cerrada (RF-10) --}}
 <div id="closedAuditBanner" class="hidden px-4 py-3.5 rounded-xl border-2 border-unefa-blue bg-surface-input text-sm text-unefa-navy flex flex-wrap items-center justify-between gap-3" role="status">
     <div>
-        <strong>SESIÓN CERRADA (CLOSED):</strong> Los estudiantes sin registro fueron marcados automáticamente como <span class="font-mono font-bold text-unefa-red">ABSENT</span>. Toda modificación manual posterior quedará auditada en <span class="font-mono font-bold">audit_log</span> (RF-10).
+        <strong>Sesión cerrada:</strong> Los estudiantes sin registro fueron marcados automáticamente como ausentes. Toda modificación manual posterior quedará registrada en la bitácora del sistema.
     </div>
     <a href="{{ route('dashboard', ['rol' => $rol, 'seccion' => 'actas']) }}" class="px-3.5 py-1.5 rounded-lg bg-unefa-navy-soft text-white text-xs font-extrabold no-underline hover:bg-unefa-blue">
         Ir al Acta PDF →
@@ -101,8 +101,8 @@
                 </div>
             </div>
 
-            <div class="mt-4 pt-3 border-t border-border-subtle flex items-center justify-between gap-2">
-                <span class="text-xs text-text-muted font-semibold">Prueba en tiempo real (Socket.IO):</span>
+            <div class="mt-4 pt-3 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs text-text-muted font-semibold">Prueba en tiempo real:</span>
                 <button
                     type="button"
                     id="btnSimulateStudentScan"
