@@ -52,6 +52,11 @@ if (!function_exists('route')) {
             'dashboard.estudiante' => '/dashboard/estudiante',
             'dashboard.profesor' => '/dashboard/profesor',
             'dashboard.coordinador' => '/dashboard/coordinador',
+            'coordinador.periodos.estado' => '/dashboard/coordinador/periodos/estado',
+            'coordinador.secciones.store' => '/dashboard/coordinador/secciones',
+            'coordinador.inscripciones.validar' => '/dashboard/coordinador/inscripciones/validar',
+            'coordinador.carnetizacion.revisar' => '/dashboard/coordinador/carnetizacion/revisar',
+            'coordinador.carnetizacion.emitir-lote' => '/dashboard/coordinador/carnetizacion/emitir-lote',
         ];
 
         if (!isset($rutas[$name])) {
@@ -59,6 +64,20 @@ if (!function_exists('route')) {
         }
 
         return $rutas[$name];
+    }
+}
+
+if (!function_exists('csrf_token')) {
+    function csrf_token(): string
+    {
+        return 'preview-csrf-token';
+    }
+}
+
+if (!function_exists('csrf_field')) {
+    function csrf_field(): string
+    {
+        return '<input type="hidden" name="_token" value="' . htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') . '">';
     }
 }
 

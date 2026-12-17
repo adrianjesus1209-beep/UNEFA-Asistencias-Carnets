@@ -38,3 +38,26 @@ Route::get('/dashboard/{rol?}/{seccion?}', function (?string $rol = null, ?strin
     return view('dashboard.index', compact('rol', 'seccion'));
 })->whereIn('rol', ['estudiante', 'profesor', 'coordinador'])
   ->name('dashboard');
+
+// Acciones de Coordinacion (TODO(backend): conectar con controladores reales).
+Route::prefix('dashboard/coordinador')->name('coordinador.')->group(function () {
+    Route::post('/periodos/estado', function () {
+        abort(501, 'TODO(backend): actualizar academic_period.status');
+    })->name('periodos.estado');
+
+    Route::post('/secciones', function () {
+        abort(501, 'TODO(backend): registrar section y teacher_subject');
+    })->name('secciones.store');
+
+    Route::post('/inscripciones/validar', function () {
+        abort(501, 'TODO(backend): actualizar section_enrollment.validated_by_coordinator');
+    })->name('inscripciones.validar');
+
+    Route::post('/carnetizacion/revisar', function () {
+        abort(501, 'TODO(backend): actualizar document_registration.status y observations');
+    })->name('carnetizacion.revisar');
+
+    Route::post('/carnetizacion/emitir-lote', function () {
+        abort(501, 'TODO(backend): emitir credenciales en user_role');
+    })->name('carnetizacion.emitir-lote');
+});
