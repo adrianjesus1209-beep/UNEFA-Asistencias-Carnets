@@ -112,7 +112,7 @@
                         </div>
 
                         <!-- Indicador de Pasos (Pills) -->
-                        <div class="step-pills-grid" id="stepPillsContainer">
+                        <div class="step-pills-grid {{ session('registro_guardado') ? 'hidden' : '' }}" id="stepPillsContainer">
                             <div class="step-pill active" id="stepPill1">
                                 <span class="step-pill-number">Paso 01</span>
                                 <span class="step-pill-title">Identidad</span>
@@ -124,10 +124,14 @@
                         </div>
 
                         <!-- Alerta de validación dinámica -->
-                        <div id="signupAlertBox" class="alert-box hidden" role="alert"></div>
+                        <div id="signupAlertBox" class="alert-box {{ $errors->any() ? '' : 'hidden' }}" role="alert">
+                            @if ($errors->any())
+                                <strong>Error en el registro:</strong> {{ $errors->first() }}
+                            @endif
+                        </div>
 
                         <!-- Tarjeta de Confirmación de Registro Exitoso -->
-                        <div id="signupSuccessCard" class="success-card hidden">
+                        <div id="signupSuccessCard" class="success-card {{ session('registro_guardado') ? '' : 'hidden' }}">
                             <div class="success-icon-wrap">
                                 <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11.5 14.5 16 9.5"/></svg>
                             </div>
@@ -137,7 +141,7 @@
                                 </span>
                                 <h2 class="success-title">¡Registro Completado con Éxito!</h2>
                                 <p class="success-desc">
-                                    Su solicitud ha sido asentada correctamente en los servidores de la UNEFA. Conserve su código de trámite para formalizar la entrega de recaudos y activación del carnet QR.
+                                    {{ session('registro_guardado', 'Su solicitud ha sido asentada correctamente en los servidores de la UNEFA. Conserve su código de trámite para formalizar la entrega de recaudos y activación del carnet QR.') }}
                                 </p>
                             </div>
 
@@ -159,7 +163,8 @@
                         </div>
 
                         <!-- Formulario Multi-Paso -->
-                        <form id="signupMultiForm" novalidate>
+                        <form id="signupMultiForm" method="POST" action="{{ route('registro.post') }}" class="{{ session('registro_guardado') ? 'hidden' : '' }}" novalidate>
+                            @csrf
 
                             <!-- ── PASO 01: Identidad y Acceso ────────────────────────────── -->
                             <div class="form-step" id="stepContainer1">
@@ -167,13 +172,15 @@
                                     <div class="form-group">
                                         <label class="form-label" for="reg_cedula">Cédula de Identidad *</label>
                                         <div class="input-cedula-group">
-                                            <select id="reg_docType" aria-label="Nacionalidad del documento">
-                                                <option value="V">V-</option>
-                                                <option value="E">E-</option>
+                                            <select id="reg_docType" name="nacionalidad" aria-label="Nacionalidad del documento">
+                                                <option value="V" @selected(old('nacionalidad', 'V') === 'V')>V-</option>
+                                                <option value="E" @selected(old('nacionalidad') === 'E')>E-</option>
                                             </select>
                                             <input 
                                                 type="text" 
                                                 id="reg_cedula" 
+                                                name="cedula"
+                                                value="{{ old('cedula') }}"
                                                 inputmode="numeric" 
                                                 maxlength="9" 
                                                 placeholder="28450123" 
@@ -190,6 +197,8 @@
                                         <input 
                                             type="tel" 
                                             id="reg_telefono" 
+                                            name="telefono"
+                                            value="{{ old('telefono') }}"
                                             class="form-input" 
                                             placeholder="04121234567" 
                                             maxlength="11" 
@@ -206,6 +215,8 @@
                                         <input 
                                             type="text" 
                                             id="reg_nombres" 
+                                            name="nombres"
+                                            value="{{ old('nombres') }}"
                                             class="form-input" 
                                             placeholder="Ej. Carlos Eduardo" 
                                             required
@@ -218,6 +229,8 @@
                                         <input 
                                             type="text" 
                                             id="reg_apellidos" 
+                                            name="apellidos"
+                                            value="{{ old('apellidos') }}"
                                             class="form-input" 
                                             placeholder="Ej. González Márquez" 
                                             required
@@ -231,6 +244,8 @@
                                     <input 
                                         type="email" 
                                         id="reg_email" 
+                                        name="email"
+                                        value="{{ old('email') }}"
                                         class="form-input" 
                                         placeholder="estudiante@correo.com" 
                                         required
@@ -245,6 +260,7 @@
                                             <input 
                                                 type="password" 
                                                 id="reg_password" 
+                                                name="password"
                                                 placeholder="••••••••••••" 
                                                 required
                                                 autocomplete="new-password"
@@ -267,6 +283,7 @@
                                             <input 
                                                 type="password" 
                                                 id="reg_confirmPassword" 
+                                                name="password_confirmation"
                                                 placeholder="Repita la contraseña institucional" 
                                                 required
                                                 autocomplete="new-password"
@@ -289,15 +306,15 @@
                             <div class="form-step hidden" id="stepContainer2">
                                 <div class="form-group">
                                     <label class="form-label" for="reg_nivel">Nivel de Estudio Académico *</label>
-                                    <select id="reg_nivel" class="form-select" onchange="updateCareerOptions()" required>
-                                        <option value="pregrado">Pregrado (Ingeniería / Licenciatura / TSU)</option>
-                                        <option value="postgrado">Postgrado (Especialización / Maestría / Doctorado)</option>
+                                    <select id="reg_nivel" name="nivel" class="form-select" onchange="updateCareerOptions()" required>
+                                        <option value="pregrado" @selected(old('nivel', 'pregrado') === 'pregrado')>Pregrado (Ingeniería / Licenciatura / TSU)</option>
+                                        <option value="postgrado" @selected(old('nivel') === 'postgrado')>Postgrado (Especialización / Maestría / Doctorado)</option>
                                     </select>
                                 </div>
 
                                 <div class="form-group">
                                     <label class="form-label" for="reg_carrera">Carrera o Programa a Cursar *</label>
-                                    <select id="reg_carrera" class="form-select" required>
+                                    <select id="reg_carrera" name="carrera" class="form-select" required>
                                         <optgroup label="Ingenierías (10 Semestres)">
                                             <option value="ING-SIS">Ingeniería de Sistemas</option>
                                             <option value="ING-TEL">Ingeniería de Telecomunicaciones</option>
@@ -318,9 +335,9 @@
 
                                 <div class="form-group">
                                     <label class="form-label" for="reg_turno">Turno / Régimen Preferido *</label>
-                                    <select id="reg_turno" class="form-select" required>
-                                        <option value="diurno">Diurno</option>
-                                        <option value="nocturno">Nocturno</option>
+                                    <select id="reg_turno" name="turno" class="form-select" required>
+                                        <option value="diurno" @selected(old('turno', 'diurno') === 'diurno')>Diurno</option>
+                                        <option value="nocturno" @selected(old('turno') === 'nocturno')>Nocturno</option>
                                     </select>
                                 </div>
                             </div>

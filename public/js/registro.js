@@ -103,8 +103,8 @@
 
       const p1 = document.getElementById("reg_password")?.value || "";
       const p2 = document.getElementById("reg_confirmPassword")?.value || "";
-      if (p1.length < 8) {
-        showStepError("La contraseña institucional debe contener al menos 8 caracteres.");
+      if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[#$\/&+]).{8,16}$/.test(p1)) {
+        showStepError("La contraseña debe tener 8 a 16 caracteres e incluir al menos 1 mayúscula, 1 minúscula, 1 número y 1 símbolo (# $ / & +).");
         document.getElementById("reg_password")?.focus();
         return false;
       }
@@ -205,37 +205,26 @@
     const form = document.getElementById("signupMultiForm");
     if (!form) return;
 
+    const alertBox = document.getElementById("signupAlertBox");
+    const hasServerAlert = alertBox && !alertBox.classList.contains("hidden");
+
     form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      if (!validateCurrentStep(currentStep)) return;
+      if (!validateCurrentStep(currentStep)) {
+        e.preventDefault();
+        return;
+      }
 
       const submitBtn = document.getElementById("btnSubmitRegistration");
       if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.innerHTML = "<span>Procesando registro...</span>";
       }
-
-      setTimeout(() => {
-        const successCard = document.getElementById("signupSuccessCard");
-        const stepPillsContainer = document.getElementById("stepPillsContainer");
-        const registrationCodeBadge = document.getElementById("registrationCodeBadge");
-
-        const randomNum = Math.floor(100000 + Math.random() * 900000);
-        const nivel = document.getElementById("reg_nivel")?.value === "postgrado" ? "POS" : "PRE";
-        if (registrationCodeBadge) {
-          registrationCodeBadge.textContent = `UNEFA-2026-I-${nivel}-${randomNum}`;
-        }
-
-        form.classList.add("hidden");
-        if (stepPillsContainer) stepPillsContainer.classList.add("hidden");
-        if (successCard) {
-          successCard.classList.remove("hidden");
-          successCard.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      }, 700);
     });
 
     updateCareerOptions();
     updateStepView();
+    if (hasServerAlert && alertBox) {
+      alertBox.classList.remove("hidden");
+    }
   });
 })();

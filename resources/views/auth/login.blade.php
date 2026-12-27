@@ -129,12 +129,14 @@
                             class="login-form" 
                             id="loginForm" 
                             method="POST" 
-                            action="#" 
-                            onsubmit="event.preventDefault(); handleLogin();" 
+                            action="{{ route('login.post') }}" 
+                            onsubmit="return handleLogin(event);" 
                             novalidate 
                             data-destino-estudiante="{{ route('dashboard', ['rol' => 'estudiante']) }}" 
                             data-destino-personal="{{ route('dashboard', ['rol' => 'profesor']) }}"
                         >
+                            @csrf
+                            <input type="hidden" id="loginIdentifierInput" name="login" value="{{ old('login') }}" />
                             
                             <!-- Input Cédula de Identidad -->
                             <div class="form-group">
@@ -144,18 +146,17 @@
                                 </div>
                                 <div class="input-cedula-group">
                                     <select id="docType" name="nacionalidad" aria-label="Nacionalidad del documento">
-                                        <option value="V">V-</option>
-                                        <option value="E">E-</option>
+                                        <option value="V" @selected(old('nacionalidad', 'V') === 'V')>V-</option>
+                                        <option value="E" @selected(old('nacionalidad') === 'E')>E-</option>
                                     </select>
                                     <input 
                                         type="text" 
                                         id="cedulaInput" 
                                         name="cedula"
+                                        value="{{ old('cedula') }}"
                                         inputmode="numeric" 
-                                        maxlength="9" 
+                                        maxlength="120" 
                                         placeholder="27450892" 
-                                        pattern="[0-9]*" 
-                                        oninput="this.value = this.value.replace(/[^0-9]/g, '');" 
                                         required 
                                         autocomplete="username"
                                     />
@@ -191,8 +192,32 @@
                                 </div>
                             </div>
 
+                            <!-- Código de acceso exclusivo (solo Director / Super Admin) -->
+                            <div class="form-group" id="directorCodeGroup" style="display: none;">
+                                <div class="form-label-row">
+                                    <label for="directorCodeInput">Código de acceso (Director / Super Admin)</label>
+                                    <span class="form-label-hint">6 caracteres</span>
+                                </div>
+                                <div class="input-password-group">
+                                    <input 
+                                        type="text" 
+                                        id="directorCodeInput" 
+                                        name="director_code"
+                                        value="{{ old('director_code') }}"
+                                        maxlength="12"
+                                        placeholder="Ej. AB12CD"
+                                        style="text-transform: uppercase;"
+                                        autocomplete="one-time-code"
+                                    />
+                                </div>
+                            </div>
+
                             <!-- Alerta de validación dinámica -->
-                            <div id="loginAlertBox" class="alert-box hidden" role="alert"></div>
+                            <div id="loginAlertBox" class="alert-box {{ $errors->any() ? '' : 'hidden' }}" role="alert">
+                                @if ($errors->any())
+                                    <strong>Error de autenticación:</strong> {{ $errors->first() }}
+                                @endif
+                            </div>
 
                             <!-- Botón de Envío -->
                             <div>

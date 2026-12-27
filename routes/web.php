@@ -66,6 +66,17 @@ Route::middleware(['auth', 'active.user'])->group(function () {
     | Dashboards por rol
     |----------------------------------------------------------------------
     */
+    Route::get('/dashboard', function (\Illuminate\Http\Request $request) {
+        $role = $request->query('rol');
+        return match ($role) {
+            'director' => redirect()->route('dashboard.director'),
+            'coordinador' => redirect()->route('dashboard.coordinador'),
+            'profesor' => redirect()->route('dashboard.profesor'),
+            'estudiante' => redirect()->route('dashboard.estudiante'),
+            default => redirect()->route('dashboard.estudiante'),
+        };
+    })->name('dashboard');
+
     Route::prefix('dashboard')->name('dashboard.')->group(function () {
 
         // Docente / Profesor

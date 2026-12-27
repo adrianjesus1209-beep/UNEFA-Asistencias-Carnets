@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Requests\Student\UpdateStudentProfileRequest;
+use App\Models\UserAccount;
 use App\Services\Student\StudentInputSanitizer;
 use Database\Seeders\UnefaInitialDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -50,14 +51,14 @@ class StudentDashboardTest extends TestCase
     {
         $response = $this->get(route('dashboard.estudiante'));
 
-        $response->assertForbidden();
+        $response->assertRedirect(route('login'));
     }
 
     public function test_deniega_acceso_a_usuario_sin_rol_student(): void
     {
         $teacherId = $this->createUserWithRole('Teacher', '19111222', 'Elena', 'Rivas', 'elena@unefa.edu.ve');
 
-        $response = $this->withSession(['user_id' => $teacherId])
+        $response = $this->actingAs(UserAccount::findOrFail($teacherId))
             ->get(route('dashboard.estudiante'));
 
         $response->assertForbidden();
@@ -155,7 +156,7 @@ class StudentDashboardTest extends TestCase
             ],
         ]);
 
-        $response = $this->withSession(['user_id' => $studentA])
+        $response = $this->actingAs(UserAccount::findOrFail($studentA))
             ->get(route('dashboard.estudiante'));
 
         $response->assertOk();
@@ -177,7 +178,7 @@ class StudentDashboardTest extends TestCase
     {
         $studentId = $this->createUserWithRole('Student', '28123457', 'Maria', 'Lopez', 'maria@unefa.edu.ve');
 
-        $response = $this->withSession(['user_id' => $studentId])
+        $response = $this->actingAs(UserAccount::findOrFail($studentId))
             ->get(route('dashboard.estudiante', ['subject_code' => "' OR 1=1 --"]));
 
         $response->assertSessionHasErrors('subject_code');
@@ -217,7 +218,7 @@ class StudentDashboardTest extends TestCase
         ]);
 
         // Intento de referenciar una sesion ajena (no inscrito): debe fallar.
-        $forbiddenSessionResponse = $this->withSession(['user_id' => $studentId])
+        $forbiddenSessionResponse = $this->actingAs(UserAccount::findOrFail($studentId))
             ->post(route('dashboard.estudiante.justificativos.store'), [
                 'session_id' => $foreignSessionId,
                 'file_type' => 'PDF',
@@ -228,7 +229,7 @@ class StudentDashboardTest extends TestCase
         $forbiddenSessionResponse->assertSessionHasErrors('session_id');
 
         // Envio valido con intento de XSS en observaciones: debe sanitizarse a texto plano.
-        $validResponse = $this->withSession(['user_id' => $studentId])
+        $validResponse = $this->actingAs(UserAccount::findOrFail($studentId))
             ->post(route('dashboard.estudiante.justificativos.store'), [
                 'file_type' => 'PDF',
                 'document' => UploadedFile::fake()->create('reposo_medico.pdf', 120, 'application/pdf'),

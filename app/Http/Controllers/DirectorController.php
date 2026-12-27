@@ -13,7 +13,9 @@ use App\Services\Director\AuditLogService;
 use App\Services\Director\DirectorDashboardService;
 use App\Support\DirectorMessages;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class DirectorController extends Controller
 {
@@ -21,6 +23,37 @@ class DirectorController extends Controller
         private readonly DirectorDashboardService $dashboardService,
         private readonly AuditLogService $auditLogService,
     ) {}
+
+    public function index(DirectorDashboardRequest $request): View
+    {
+        $userId = $this->resolveAuthorizedDirector($request);
+        $data = $this->dashboardService->getDashboardData($userId, $request->validated());
+
+        return view('dashboard.director', $data);
+    }
+
+    public function assignCoordinator(AssignCoordinatorRequest $request): RedirectResponse
+    {
+        $userId = $this->resolveAuthorizedDirector($request);
+        $validated = $request->validated();
+        $result = $this->dashboardService->assignCoordinator(
+            $userId,
+            (int) $validated['career_id'],
+            (int) $validated['coordinator_id'],
+            (string) $request->ip()
+        );
+
+        if (! $result['ok']) {
+            return redirect()
+                ->route('dashboard.director')
+                ->withErrors(['coordinator_id' => $result['message']])
+                ->withInput();
+        }
+
+        return redirect()
+            ->route('dashboard.director')
+            ->with('director_status', $result['message']);
+    }
 
     public function summary(DirectorDashboardRequest $request): JsonResponse
     {

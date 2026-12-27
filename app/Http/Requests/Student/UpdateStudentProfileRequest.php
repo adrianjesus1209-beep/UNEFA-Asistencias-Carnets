@@ -1,90 +1,93 @@
 <?php
 
-namespace App\Services\Student;
+namespace App\Http\Requests\Student;
+
+use App\Services\Student\StudentDashboardService;
+use App\Services\Student\StudentInputSanitizer;
+use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Sanitizador de entradas y salidas a texto plano para el modulo Estudiante.
- *
- * Previene XSS, inyeccion de etiquetas HTML/scripts y caracteres de control,
- * y centraliza las expresiones regulares obligatorias del sistema.
+ * FormRequest dedicado para validar campos de identidad/cuenta del estudiante
+ * cumpliendo estrictamente la Regla #5 del departamento de Backend:
+ * - Cedula: solo numeros
+ * - Nombres y apellidos: solo letras
+ * - Contrasena: 8-16 caracteres, 1 mayuscula, 1 minuscula, 1 numero y 1 especial de #$/&+/
+ * - Correo: formato valido
  */
-class StudentInputSanitizer
+class UpdateStudentProfileRequest extends FormRequest
 {
-    /** Cedula: solo numeros (sin letras, puntos ni simbolos). */
-    public const REGEX_CEDULA = '/^\d{6,20}$/';
-
-    /** Nombres y apellidos: solo letras (incluyendo acentos y ñ) y espacios. */
-    public const REGEX_SOLO_LETRAS = '/^[A-Za-zÁÉÍÓÚáéíóúÑñÜü\s]+$/u';
-
-    /**
-     * Contrasena: 8 a 16 caracteres, minimo 1 mayuscula, 1 minuscula,
-     * 1 numero y 1 caracter especial del conjunto #$/&+/
-     */
-    public const REGEX_PASSWORD = '/^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[#$\/&+]).{8,16}$/';
-
-    /** Codigo de asignatura (ej. SIS-701). */
-    public const REGEX_SUBJECT_CODE = '/^[A-Za-z0-9\-]{2,20}$/';
-
-    /**
-     * Convierte cualquier entrada o salida en texto plano seguro.
-     */
-    public static function plainText(mixed $value, ?int $maxLength = null): string
+    public function authorize(): bool
     {
-        if ($value === null || is_array($value) || is_object($value)) {
-            return '';
+        $service = app(StudentDashboardService::class);
+        $studentId = $service->resolveAuthenticatedStudentId($this);
+
+        if ($studentId === null) {
+            return false;
         }
 
-        $text = (string) $value;
+        return $service->hasActiveStudentRole($studentId);
+    }
 
-        // Eliminar bytes nulos y caracteres de control no imprimibles.
-        $text = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $text) ?? '';
+    protected function prepareForValidation(): void
+    {
+        $merged = [];
 
-        // Decodificar entidades previas y remover cualquier bloque/etiqueta HTML o script.
-        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $text = preg_replace('/<\s*(script|style)\b[^>]*>.*?<\s*\/\s*\1\s*>/is', '', $text) ?? '';
-        $text = strip_tags($text);
-
-        // Eliminar caracteres de apertura/cierre de etiquetas residuales.
-        $text = str_replace(['<', '>'], '', $text);
-
-        // Normalizar espacios multiples y recortar extremos.
-        $text = preg_replace('/\s+/u', ' ', $text) ?? '';
-        $text = trim($text);
-
-        if ($maxLength !== null && $maxLength > 0) {
-            $text = mb_substr($text, 0, $maxLength, 'UTF-8');
+        foreach (['first_name', 'middle_name', 'last_name', 'second_last_name', 'address'] as $field) {
+            if ($this->has($field) && $this->input($field) !== null) {
+                $merged[$field] = StudentInputSanitizer::plainText($this->input($field), 255);
+            }
         }
 
-        return $text;
+        if ($this->has('email') && $this->input('email') !== null) {
+            $merged['email'] = strtolower(StudentInputSanitizer::plainText($this->input('email'), 100));
+        }
+
+        if ($this->has('phone') && $this->input('phone') !== null) {
+            $merged['phone'] = StudentInputSanitizer::onlyDigits($this->input('phone'));
+        }
+
+        if ($this->has('id_number') && $this->input('id_number') !== null) {
+            $merged['id_number'] = StudentInputSanitizer::plainText($this->input('id_number'), 20);
+        }
+
+        if ($merged !== []) {
+            $this->merge($merged);
+        }
     }
 
     /**
-     * Limpia un valor numerico dejando solo digitos (util para cedulas o IDs).
+     * @return array<string, mixed>
      */
-    public static function onlyDigits(mixed $value): string
+    public function rules(): array
     {
-        if ($value === null || is_array($value) || is_object($value)) {
-            return '';
-        }
-
-        return preg_replace('/\D+/', '', (string) $value) ?? '';
+        return [
+            'id_number' => ['sometimes', 'required', 'string', 'regex:'.StudentInputSanitizer::REGEX_CEDULA],
+            'first_name' => ['sometimes', 'required', 'string', 'max:50', 'regex:'.StudentInputSanitizer::REGEX_SOLO_LETRAS],
+            'middle_name' => ['nullable', 'string', 'max:50', 'regex:'.StudentInputSanitizer::REGEX_SOLO_LETRAS],
+            'last_name' => ['sometimes', 'required', 'string', 'max:50', 'regex:'.StudentInputSanitizer::REGEX_SOLO_LETRAS],
+            'second_last_name' => ['nullable', 'string', 'max:50', 'regex:'.StudentInputSanitizer::REGEX_SOLO_LETRAS],
+            'email' => ['sometimes', 'required', 'string', 'email:rfc', 'max:100'],
+            'phone' => ['nullable', 'string', 'regex:/^\d{7,20}$/'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'password' => ['nullable', 'string', 'min:8', 'max:16', 'regex:'.StudentInputSanitizer::REGEX_PASSWORD],
+        ];
     }
 
     /**
-     * Formatea una cedula numerica con prefijo institucional para visualizacion segura.
+     * @return array<string, string>
      */
-    public static function formatCedula(string $idType, string $idNumber): string
+    public function messages(): array
     {
-        $type = strtoupper(self::plainText($idType, 2));
-        if (! in_array($type, ['V', 'E', 'P'], true)) {
-            $type = 'V';
-        }
-
-        $digits = self::onlyDigits($idNumber);
-        if ($digits === '') {
-            return $type.'-0';
-        }
-
-        return $type.'-'.number_format((float) $digits, 0, '', '.');
+        return [
+            'id_number.regex' => 'La cedula debe contener unicamente numeros (sin letras, puntos ni simbolos).',
+            'first_name.regex' => 'El primer nombre debe contener solo letras.',
+            'middle_name.regex' => 'El segundo nombre debe contener solo letras.',
+            'last_name.regex' => 'El primer apellido debe contener solo letras.',
+            'second_last_name.regex' => 'El segundo apellido debe contener solo letras.',
+            'email.email' => 'Debe ingresar un formato de correo electronico valido.',
+            'password.min' => 'La contrasena debe tener minimo 8 caracteres.',
+            'password.max' => 'La contrasena debe tener maximo 16 caracteres.',
+            'password.regex' => 'La contrasena debe incluir al menos 1 mayuscula, 1 minuscula, 1 numero y 1 caracter especial de #$/&+/.',
+        ];
     }
 }

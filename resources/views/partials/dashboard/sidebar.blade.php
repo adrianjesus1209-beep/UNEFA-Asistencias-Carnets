@@ -1,8 +1,8 @@
-{{-- Barra lateral institucional reutilizable para cualquier rol del portal UNEFA. --}}
+﻿{{-- Barra lateral institucional reutilizable para cualquier rol del portal UNEFA. --}}
 @php
     $menu = $menu ?? [];
     $seccionActiva = $seccionActiva ?? 'inicio';
-    $rol = $rol ?? 'estudiante';
+    $rol = $rol ?? null;
     $usuario = $usuario ?? [];
     $canalBadge = $canalBadge ?? 'v2.0';
     $subtituloMovil = $usuario['subtituloMovil'] ?? (($usuario['cedula'] ?? '') . ' · Periodo 2026-II');
@@ -18,42 +18,55 @@
             <p class="text-xs font-mono text-unefa-gold">{{ $subtituloMovil }}</p>
         </div>
 
-        <p class="px-4 mb-2 text-[0.68rem] font-extrabold uppercase tracking-[0.12em] text-[#b0c6ff]/70">
-            {{ $tituloMenu ?? 'Navegación Académica' }}
-        </p>
+        <div class="px-4 mb-2 flex items-center justify-between gap-2">
+            <p class="text-[0.68rem] font-extrabold uppercase tracking-[0.12em] text-[#b0c6ff]/70">
+                {{ $tituloMenu ?? 'Navegación Académica' }}
+            </p>
+            <button
+                type="button"
+                id="sidebarCollapseBtn"
+                class="hidden lg:inline-flex items-center gap-1 px-2 py-1 rounded bg-unefa-navy-soft border border-white/15 text-[0.68rem] font-bold text-[#d8e3fb] hover:text-white cursor-pointer"
+                aria-label="Contraer menú lateral"
+                title="Contraer menú lateral"
+            >
+                @include('partials.icon', ['name' => 'arrow-left', 'clase' => 'w-3.5 h-3.5'])
+                <span>Contraer</span>
+            </button>
+        </div>
 
         <ul class="list-none p-0 m-0 flex flex-col gap-0.5">
-            @foreach($menu as $item)
-                @php
-                    $clavesActivas = $item['activos'] ?? [$item['clave']];
-                    $esActual = in_array($seccionActiva, $clavesActivas, true);
-                @endphp
-                <li>
-                    <a
-                        href="{{ route('dashboard', ['rol' => $rol, 'seccion' => $item['clave']]) }}"
-                        @if($esActual) aria-current="page" @endif
-                        class="nav-item flex items-center gap-3 px-4 py-3 text-[0.9rem] no-underline {{ $esActual ? 'text-white font-bold' : 'text-[#d8e3fb] hover:bg-unefa-navy-soft/70 hover:text-white font-semibold' }}"
-                    >
-                        <span class="{{ $esActual ? 'text-unefa-gold' : 'text-[#b0c6ff]' }} shrink-0">
-                            @include('partials.icon', ['name' => $item['icono'], 'clase' => 'w-[18px] h-[18px]'])
-                        </span>
-                        <span>{{ $item['etiqueta'] }}</span>
+            @if(!empty($rol) && !empty($menu))
+                @foreach($menu as $item)
+                    @php
+                        $clavesActivas = $item['activos'] ?? [$item['clave']];
+                        $esActual = in_array($seccionActiva, $clavesActivas, true);
+                    @endphp
+                    <li>
+                        <a
+                            href="{{ route('dashboard', ['rol' => $rol, 'seccion' => $item['clave']]) }}"
+                            @if($esActual) aria-current="page" @endif
+                            class="nav-item flex items-center gap-3 px-4 py-3 text-[0.9rem] no-underline {{ $esActual ? 'text-white font-bold' : 'text-[#d8e3fb] hover:bg-unefa-navy-soft/70 hover:text-white font-semibold' }}"
+                        >
+                            <span class="{{ $esActual ? 'text-unefa-gold' : 'text-[#b0c6ff]' }} shrink-0">
+                                @include('partials.icon', ['name' => $item['icono'], 'clase' => 'w-[18px] h-[18px]'])
+                            </span>
+                            <span>{{ $item['etiqueta'] }}</span>
+                        </a>
+                    </li>
+                @endforeach
+            @else
+                <li class="px-4 py-3 text-xs text-[#d8e3fb]">
+                    <p class="font-semibold mb-2">Rol no reconocido o sesión expirada.</p>
+                    <a href="{{ route('login') }}" class="inline-flex items-center px-3 py-1.5 rounded bg-unefa-gold text-unefa-navy font-extrabold no-underline">
+                        Ir al inicio de sesión
                     </a>
                 </li>
-            @endforeach
+            @endif
         </ul>
     </div>
 
-    {{-- Pie de Sidebar: Estado de Conexion + Cerrar Sesion --}}
-    <div class="p-4 border-t border-white/12 flex flex-col gap-3">
-        <div class="px-3 py-2 rounded-md bg-unefa-navy-soft/80 border border-white/10 text-[0.72rem] text-[#d8e3fb] flex items-center justify-between">
-            <span class="inline-flex items-center gap-1.5 font-semibold">
-                <span class="w-2 h-2 rounded-full bg-unefa-green" aria-hidden="true"></span>
-                Socket.IO Activo
-            </span>
-            <span class="font-mono text-[0.68rem] text-[#b0c6ff]">{{ $canalBadge }}</span>
-        </div>
-
+    {{-- Pie de Sidebar: Cerrar Sesion --}}
+    <div class="p-4 border-t border-white/12">
         <button
             type="button"
             data-open-logout
