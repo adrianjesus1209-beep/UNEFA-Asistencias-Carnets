@@ -1,4 +1,4 @@
-/** Banner de sesión activa con icono, identidad y matrícula del rol más botón de cerrar sesión. */
+/** Banner de sesión activa con icono, identidad y matrícula del rol más botón de cerrar sesión y cambiar rol. */
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import {
@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   ShieldCheck,
   LogOut,
+  Users,
 } from 'lucide-react-native';
 import { EntityRole, RoleConfig } from './types';
 
@@ -14,6 +15,10 @@ interface SessionBannerProps {
   activeRole: EntityRole;
   config: RoleConfig;
   onLogout: () => void;
+  /** Lista de roles activos del usuario (para mostrar el botón "Cambiar rol") */
+  userRoles?: string[];
+  /** Callback para abrir el selector de rol */
+  onChangeRole?: () => void;
 }
 
 const ROLE_ICON: Record<EntityRole, React.ReactNode> = {
@@ -23,27 +28,20 @@ const ROLE_ICON: Record<EntityRole, React.ReactNode> = {
   director: <ShieldCheck size={28} color="#ffffff" />,
 };
 
-export function SessionBanner({ activeRole, config, onLogout }: SessionBannerProps) {
+export function SessionBanner({
+  activeRole,
+  config,
+  onLogout,
+  userRoles,
+  onChangeRole,
+}: SessionBannerProps) {
+  const canSwitchRole =
+    (userRoles?.length ?? 0) > 1 && typeof onChangeRole === 'function';
+
   return (
     <View
       className="bg-white rounded-[18px] p-[18px] mb-5"
       style={[styles.shadow, { borderWidth: 1.5, borderColor: config.accentColor }]}>
-
-      {/* Top row: status pill + role badge */}
-      <View className="flex-row items-center justify-between mb-3.5">
-        <View className="flex-row items-center gap-1.5 bg-green-100 px-2.5 py-1 rounded-full">
-          <View className="w-[7px] h-[7px] rounded-full bg-green-600" />
-          <Text className="text-[10px] font-black text-green-700 tracking-wide">
-            SESIÓN ACTIVA
-          </Text>
-        </View>
-        <View className="px-2.5 py-1 rounded-lg" style={{ backgroundColor: config.badgeBg }}>
-          <Text className="text-[11px] font-black tracking-wide"
-            style={{ color: config.badgeColor }}>
-            {config.badge}
-          </Text>
-        </View>
-      </View>
 
       {/* Profile row */}
       <View className="flex-row gap-3.5 items-center mb-3.5">
@@ -62,13 +60,31 @@ export function SessionBanner({ activeRole, config, onLogout }: SessionBannerPro
         </View>
       </View>
 
-      {/* Footer: matricula + logout */}
+      {/* Botón "Cambiar rol" (solo si hay múltiples roles) */}
+      {canSwitchRole ? (
+        <Pressable
+          onPress={onChangeRole}
+          accessibilityRole="button"
+          accessibilityLabel="Cambiar rol"
+          className="flex-row items-center justify-center gap-2 py-2.5 mb-2.5 rounded-xl border"
+          style={{
+            borderColor: config.accentColor,
+            backgroundColor: `${config.accentColor}14`, // 8% opacity
+          }}>
+          <Users size={15} color={config.accentColor} strokeWidth={2.4} />
+          <Text className="text-xs font-black" style={{ color: config.accentColor }}>
+            Cambiar rol ({userRoles?.length} disponibles)
+          </Text>
+        </Pressable>
+      ) : null}
+
+      {/* Footer: logout */}
       <View className="flex-row items-center justify-between pt-3"
         style={styles.footerBorder}>
         <View className="flex-row items-center gap-1.5">
-          <Text className="text-[11px] font-semibold text-slate-400">ID Institucional:</Text>
+          <Text className="text-[11px] font-semibold text-slate-400"></Text>
           <Text className="text-[11px] font-black text-slate-900 font-mono">
-            {config.matricula}
+            
           </Text>
         </View>
         <Pressable

@@ -460,14 +460,6 @@ export default function LandingScreen() {
         onPressInicio={() => scrollToSection('inicio')}
         onOpenQr={() => setQrOpen(true)}
       />
-
-      {/* Modales de navegacion y codigo QR */}
-      <MenuDrawer
-        visible={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        onNavigateSection={(sec) => scrollToSection(sec)}
-      />
-      <QrModal visible={qrOpen} onClose={() => setQrOpen(false)} />
     </SafeAreaView>
   );
 }

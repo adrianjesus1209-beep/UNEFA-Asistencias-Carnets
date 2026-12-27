@@ -1,14 +1,33 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, ActivityIndicator, Pressable } from 'react-native';
-import { ChevronDown, ChevronUp, Users, GraduationCap, Layers } from 'lucide-react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Text, Pressable } from 'react-native';
+import {
+  ChevronDown,
+  ChevronUp,
+  Users,
+  GraduationCap,
+  Layers,
+  BookOpen,
+} from 'lucide-react-native';
 import { UnefaColors } from '@/constants/theme';
 import { MetricsGrid } from './MetricsGrid';
+import { CoordinadorDashboardSkeleton } from './SystemSkeletons';
 import {
   DirectorCareerItem,
   DirectorDashboardPayload,
   DirectorSemesterBreakdown,
   getDirectorDashboard,
 } from '@/services/director';
+
+interface DirectorDashboardProps {
+  refreshTrigger?: number;
+}
+
+interface ActiveTeachingTeacher {
+  key: string;
+  name: string;
+  careers: string[];
+  sectionsCount: number;
+}
 
 function getSemStudents(sem: DirectorSemesterBreakdown): number {
   return Number(sem.students ?? sem.estudiantes ?? 0);
@@ -22,7 +41,18 @@ function getSemSections(sem: DirectorSemesterBreakdown): number {
   return Number(sem.sections ?? sem.secciones ?? 0);
 }
 
-export function DirectorDashboard() {
+function isPeriodActive(data: DirectorDashboardPayload | null): boolean {
+  const period = data?.periodo as any;
+  if (!period) return false;
+  if (typeof period.is_active === 'boolean') return period.is_active;
+  const id = Number(period.id ?? 0);
+  if (!Number.isFinite(id) || id <= 0) return false;
+  const status = String(period.status ?? period.estado ?? '').toLowerCase();
+  if (!status) return Boolean(period.nombre);
+  return status === 'active' || status === 'activo' || status === 'open' || status === 'abierto';
+}
+
+export function DirectorDashboard({ refreshTrigger = 0 }: DirectorDashboardProps) {
   const [data, setData] = useState<DirectorDashboardPayload | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -43,27 +73,104 @@ export function DirectorDashboard() {
 
   useEffect(() => {
     loadDashboard();
-  }, [loadDashboard]);
+  }, [loadDashboard, refreshTrigger]);
+
+  const periodActive = isPeriodActive(data);
+  const periodoNombre = periodActive ? (data?.periodo?.nombre || '') : '';
+
+  // Catálogo general de carreras (no depende de período activo)
+  const carreras: DirectorCareerItem[] = useMemo(() => {
+    const rawCatalog = Array.isArray((data as any)?.catalogo_carreras)
+      ? (data as any).catalogo_carreras
+      : [];
+    const rawCareers = Array.isArray(data?.carreras) ? data.carreras : [];
+
+    if (rawCatalog.length === 0) return rawCareers;
+
+    const byId = new Map<number, any>();
+    for (const c of rawCareers) {
+      byId.set(Number(c.id), c);
+    }
+
+    return rawCatalog.map((cat: any) => {
+      const match = byId.get(Number(cat.id));
+      return {
+        ...cat,
+        ...(match ?? {}),
+        id: Number(cat.id),
+        codigo: match?.codigo ?? cat.codigo ?? '',
+        nombre: match?.nombre ?? cat.nombre ?? '',
+        coordinador: match?.coordinador ?? cat.coordinador ?? 'Sin coordinador asignado',
+        coordinador_id: match?.coordinador_id ?? cat.coordinador_id ?? null,
+        alumnos: Number(match?.alumnos ?? cat.alumnos ?? 0),
+        docentes: Number(match?.docentes ?? cat.docentes ?? 0),
+        secciones: Number(match?.secciones ?? cat.secciones ?? 0),
+        porcentaje_base: Number(match?.porcentaje_base ?? cat.porcentaje_base ?? 0),
+        semestres: Array.isArray(match?.semestres) ? match.semestres : [],
+      };
+    });
+  }, [data]);
+
+  // Profesores que estén dando clases en el período activo, sin repetir si dan más de una clase
+  const activeTeachingTeachers: ActiveTeachingTeacher[] = useMemo(() => {
+    if (!periodActive) return [];
+    const map = new Map<string, ActiveTeachingTeacher>();
+
+    for (const career of carreras) {
+      const rawList = Array.isArray((career as any)?.docentes_activos)
+        ? (career as any).docentes_activos
+        : Array.isArray((career as any)?.teachers)
+          ? (career as any).teachers
+          : [];
+
+      for (const teacher of rawList) {
+        const name = String(
+          teacher?.nombre ?? teacher?.full_name ?? teacher?.name ?? '',
+        ).trim();
+        if (!name) continue;
+        const idPart = teacher?.id ?? teacher?.cedula ?? name.toLowerCase();
+        const key = String(idPart);
+        const sections = Number(teacher?.secciones ?? teacher?.sections_count ?? 1) || 1;
+
+        const existing = map.get(key);
+        if (existing) {
+          if (!existing.careers.includes(career.nombre)) {
+            existing.careers.push(career.nombre);
+          }
+          existing.sectionsCount += sections;
+        } else {
+          map.set(key, {
+            key,
+            name,
+            careers: [career.nombre],
+            sectionsCount: sections,
+          });
+        }
+      }
+    }
+
+    return Array.from(map.values());
+  }, [carreras, periodActive]);
 
   if (isLoading && !data) {
-    return (
-      <View className="bg-white rounded-[18px] p-6 border border-slate-200 items-center justify-center">
-        <ActivityIndicator size="large" color={UnefaColors.navy} />
-        <Text className="mt-2.5 text-xs font-bold text-slate-500">
-          Cargando datos de dirección...
-        </Text>
-      </View>
-    );
+    return <CoordinadorDashboardSkeleton />;
   }
 
-  const carreras: DirectorCareerItem[] = Array.isArray(data?.carreras) ? data.carreras : [];
+  const totalEstudiantesRegistrados = Number(
+    data?.metricas?.estudiantes_registrados ?? data?.metricas?.matricula_total ?? 0,
+  );
 
-  const totalEstudiantesRegistrados =
-    data?.metricas?.estudiantes_registrados ?? data?.metricas?.matricula_total ?? 0;
+  const totalProfesoresActivos = periodActive && activeTeachingTeachers.length > 0
+    ? activeTeachingTeachers.length
+    : Number(data?.metricas?.profesores_activos ?? 0);
 
-  const totalProfesoresActivos = data?.metricas?.profesores_activos ?? 0;
+  const totalCarreras = Number(
+    data?.metricas?.carreras_activas ?? carreras.length ?? 0,
+  );
 
-  const periodoNombre = data?.periodo?.nombre || '';
+  const totalCoordinadoresActivos = Array.isArray(data?.coordinadores)
+    ? data.coordinadores.filter((c: any) => c?.is_active !== false).length
+    : Number(data?.metricas?.coordinadores_activos ?? 0);
 
   return (
     <View className="gap-5">
@@ -86,12 +193,12 @@ export function DirectorDashboard() {
             valueColor: UnefaColors.blue,
           },
           {
-            value: `${carreras.length}`,
+            value: `${totalCarreras}`,
             label: 'Carreras registradas',
             valueColor: '#0d9488',
           },
           {
-            value: `${data?.coordinadores?.length ?? 0}`,
+            value: `${totalCoordinadoresActivos}`,
             label: 'Coordinadores activos',
             valueColor: UnefaColors.goldDark,
           },
@@ -110,7 +217,7 @@ export function DirectorDashboard() {
               Supervisión por carrera
             </Text>
             <Text className="text-[11px] text-slate-400 mt-0.5">
-              Toca una carrera para ver el detalle real por semestre
+              Vista general del núcleo (independiente del período)
             </Text>
           </View>
           {periodoNombre ? (
@@ -122,14 +229,16 @@ export function DirectorDashboard() {
 
         {carreras.length === 0 ? (
           <Text className="text-center text-xs text-slate-500 py-4">
-            No hay carreras registradas.
+            No hay carreras registradas en el núcleo.
           </Text>
         ) : (
           <View className="gap-2.5">
             {carreras.map((career) => {
               const isExpanded = selectedCareerId === career.id;
               const pct = Math.min(100, Math.max(0, Number(career.porcentaje_base ?? 0)));
-              const semesters = Array.isArray(career.semestres) ? career.semestres : [];
+              const semesters = (Array.isArray(career.semestres) ? career.semestres : []).filter(
+                (s: any) => getSemSections(s) > 0 || getSemStudents(s) > 0,
+              );
               const totalCareerSections = semesters.reduce(
                 (acc, s) => acc + getSemSections(s),
                 0,
@@ -209,7 +318,7 @@ export function DirectorDashboard() {
                         <View className="flex-1 bg-white rounded-xl p-2.5 border border-slate-200 items-center">
                           <Layers size={14} color="#0d9488" />
                           <Text className="text-sm font-black text-slate-900 mt-1">
-                            {totalCareerSections}
+                            {totalCareerSections || career.secciones}
                           </Text>
                           <Text className="text-[10px] font-semibold text-slate-500">
                             Secciones
@@ -223,7 +332,7 @@ export function DirectorDashboard() {
 
                       {semesters.length === 0 ? (
                         <Text className="text-xs text-slate-400 text-center py-2">
-                          No hay registros por semestre para esta carrera en el período actual.
+                          No hay desglose por semestre registrado para esta carrera.
                         </Text>
                       ) : (
                         semesters.map((sem, idx) => {
@@ -271,6 +380,43 @@ export function DirectorDashboard() {
           </View>
         )}
       </View>
+
+      {/* Profesores dictando clases en el período activo (sin duplicados) */}
+      {periodActive && activeTeachingTeachers.length > 0 ? (
+        <View className="bg-white rounded-[18px] p-4 border border-slate-200 gap-2.5">
+          <View className="flex-row items-center gap-2">
+            <BookOpen size={18} color={UnefaColors.navy} />
+            <View>
+              <Text className="text-[10px] font-black tracking-widest uppercase text-slate-400">
+                DOCENCIA ACTIVA
+              </Text>
+              <Text className="text-base font-black text-slate-900">
+                Profesores dictando clases ({activeTeachingTeachers.length})
+              </Text>
+            </View>
+          </View>
+
+          <View className="gap-1.5">
+            {activeTeachingTeachers.map((teacher) => (
+              <View
+                key={teacher.key}
+                className="flex-row items-center justify-between rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+                <View className="flex-1 pr-2">
+                  <Text className="text-xs font-black text-slate-900">{teacher.name}</Text>
+                  <Text className="text-[11px] font-semibold text-slate-500">
+                    {teacher.careers.join(' · ')}
+                  </Text>
+                </View>
+                <View className="px-2 py-1 rounded-md bg-slate-200">
+                  <Text className="text-[10px] font-black text-slate-700">
+                    {teacher.sectionsCount} {teacher.sectionsCount === 1 ? 'clase' : 'clases'}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }

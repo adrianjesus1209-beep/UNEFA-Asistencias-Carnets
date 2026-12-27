@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -20,6 +21,7 @@ import {
   ClipboardList,
   Clock,
   History,
+  Lock,
   ScanQrCode,
   UserCheck,
   UserX,
@@ -28,11 +30,13 @@ import {
 import { UnefaColors } from '@/constants/theme';
 import { Header } from '@/components/Header';
 import { MetricsGrid } from '@/components/dashboard/MetricsGrid';
+import { ActasListSkeleton } from '@/components/dashboard/SystemSkeletons';
 import { QrModal } from '@/components/QrModal';
 import { useAlert } from '@/context/AlertContext';
 import {
+  AttendanceHistoryEntry,
+  closeClassSession,
   createClassSession,
-  formatRemainingLock,
   getAttendanceLocks,
   getStudentLockExpiry,
   getTeacherCourses,
@@ -41,6 +45,31 @@ import {
   TeacherCourse,
   TeacherCourseStudent,
 } from '@/services/attendance';
+
+const LOCK_DURATION_MS = 24 * 60 * 60 * 1000;
+
+export interface QrScanResult {
+  ok?: boolean;
+  message?: string;
+  student_id?: number | string | null;
+  studentId?: number | string | null;
+  recorded_at?: string | null;
+  recordedAt?: string | null;
+}
+
+function formatLockCountdown(expiryMs: number, nowMs: number = Date.now()): string {
+  const diffMs = Math.max(0, expiryMs - nowMs);
+  if (diffMs >= LOCK_DURATION_MS) {
+    return '24h 0m';
+  }
+  const totalMinutes = Math.max(1, Math.floor(diffMs / 60000));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`;
+  }
+  return `${minutes}m`;
+}
 
 function StatusChip({ status }: { status: TeacherCourseStudent['status'] }) {
   const isPresent = status === 'asistente';
@@ -75,13 +104,14 @@ function translateStatus(raw?: string | null): string {
     case 'Excused':
       return 'Justificado';
     case 'Absent':
-    default:
       return 'Inasistente';
+    default:
+      return raw || 'Inasistente';
   }
 }
 
 function formatRecordedAt(raw?: string | null): string {
-  if (!raw) return 'Sin fecha de registro';
+  if (!raw) return 'Sin hora registrada';
   const parsed = new Date(raw);
   if (Number.isNaN(parsed.getTime())) {
     return raw;
@@ -91,12 +121,33 @@ function formatRecordedAt(raw?: string | null): string {
   const dd = String(parsed.getDate()).padStart(2, '0');
   const hh = String(parsed.getHours()).padStart(2, '0');
   const min = String(parsed.getMinutes()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
+  const ss = String(parsed.getSeconds()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss}`;
+}
+
+function resolveDayOfWeek(entry: AttendanceHistoryEntry): string | null {
+  if (entry.day_of_week && String(entry.day_of_week).trim() !== '') {
+    return String(entry.day_of_week).trim();
+  }
+  const dateSource = entry.attendance_date || entry.session_date;
+  if (!dateSource) return null;
+  const parsed = new Date(`${dateSource}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const days = [
+    'Domingo',
+    'Lunes',
+    'Martes',
+    'Miércoles',
+    'Jueves',
+    'Viernes',
+    'Sábado',
+  ];
+  return days[parsed.getDay()] ?? null;
 }
 
 export default function ActasScreen() {
   const router = useRouter();
-  const { showError, showSuccess } = useAlert();
+  const { showError, showSuccess, showWarning } = useAlert();
   const params = useLocalSearchParams<{ course?: string }>();
 
   const [courses, setCourses] = useState<TeacherCourse[]>([]);
@@ -107,9 +158,14 @@ export default function ActasScreen() {
     new Date().toISOString().slice(0, 10),
   );
   const [weekNumber, setWeekNumber] = useState<string>('1');
+  const [observation, setObservation] = useState<string>('');
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
   const [sessionReadyDate, setSessionReadyDate] = useState<string | null>(null);
   const [creatingSession, setCreatingSession] = useState<boolean>(false);
+  const [closingSession, setClosingSession] = useState<boolean>(false);
+
+  // ── NUEVO: estado de la sesión activa (Open / Closed) ────────
+  const [sessionStatus, setSessionStatus] = useState<'Open' | 'Closed' | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -123,32 +179,36 @@ export default function ActasScreen() {
     return () => clearInterval(timer);
   }, []);
 
-  const loadCourses = useCallback(async (isPullRefresh = false) => {
-    if (isPullRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
-    setErrorMsg(null);
+  const loadCourses = useCallback(
+    async (isPullRefresh = false) => {
+      if (isPullRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setErrorMsg(null);
 
-    try {
-      const [list, savedLocks] = await Promise.all([
-        getTeacherCourses(),
-        getAttendanceLocks(),
-      ]);
-      setCourses(list);
-      setLocks(savedLocks);
-      setNowTick(Date.now());
-    } catch (err: any) {
-      setErrorMsg(
-        err?.message || 'No se pudieron cargar las actas desde la base de datos.',
-      );
-      setCourses([]);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+      try {
+        const [list, savedLocks] = await Promise.all([
+          getTeacherCourses(),
+          getAttendanceLocks(),
+        ]);
+        setCourses(list);
+        setLocks(savedLocks);
+        setNowTick(Date.now());
+      } catch (err: any) {
+        const message =
+          err?.message || 'No se pudieron cargar las actas desde la base de datos.';
+        setErrorMsg(message);
+        setCourses([]);
+        showError('Error al cargar actas', message);
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [showError],
+  );
 
   useEffect(() => {
     loadCourses(false);
@@ -159,6 +219,29 @@ export default function ActasScreen() {
     courses[0] ??
     null;
 
+  // ── NUEVO: sincroniza sessionStatus con open_session_id ──────
+  useEffect(() => {
+    if (!activeCourse) return;
+    const cleanDate = sessionDate.trim();
+    if (!cleanDate) return;
+
+    const matchedHistory = activeCourse.students
+      .flatMap((s) => s.history ?? [])
+      .find(
+        (h) =>
+          (h.session_date === cleanDate || h.attendance_date === cleanDate) &&
+          Number(h.session_id) > 0,
+      );
+
+    if (matchedHistory && sessionReadyDate !== cleanDate) {
+      setActiveSessionId(Number(matchedHistory.session_id));
+      setSessionReadyDate(cleanDate);
+      setSessionStatus(
+        (String(matchedHistory.session_status ?? 'Open') as 'Open' | 'Closed'),
+      );
+    }
+  }, [activeCourse, sessionDate, sessionReadyDate]);
+
   const totalStudents = activeCourse?.students.length ?? 0;
   const totalPresent = activeCourse?.total_present ?? 0;
   const totalAbsent = activeCourse?.total_absent ?? 0;
@@ -168,11 +251,77 @@ export default function ActasScreen() {
     sessionReadyDate !== null &&
     sessionReadyDate === sessionDate.trim();
 
+  const parsedWeekNumber = (() => {
+    const n = Number.parseInt(weekNumber, 10);
+    return Number.isFinite(n) && n > 0 ? n : 1;
+  })();
+
   const selectCourse = (id: number) => {
     setExpandedStudentId(null);
     setActiveSessionId(null);
     setSessionReadyDate(null);
+    setSessionStatus(null);
     router.setParams({ course: String(id) });
+  };
+
+  const handleOpenQrModal = () => {
+    if (!activeCourse) {
+      showWarning('Sin sección activa', 'Selecciona una sección antes de escanear QR.');
+      return;
+    }
+    if (!isSessionAdded || !activeSessionId) {
+      showWarning(
+        'Agrega la fecha primero',
+        'Primero ingresa la fecha de clase y pulsa "Agregar" para abrir la sesión antes de escanear.',
+      );
+      return;
+    }
+    if (sessionStatus === 'Closed') {
+      showWarning(
+        'Clase cerrada',
+        'Esta clase ya fue cerrada. No se pueden registrar más asistencias.',
+      );
+      return;
+    }
+    setQrOpen(true);
+  };
+
+  const handleQrScanned = async (result?: QrScanResult | null) => {
+    const persisted = Boolean(result && result.ok !== false);
+    const message =
+      result?.message?.trim() ||
+      (persisted
+        ? 'Asistencia actualizada desde la lectura QR.'
+        : 'No se pudo registrar la asistencia desde el QR.');
+
+    if (!persisted) {
+      showError('QR no registrado', message);
+      return;
+    }
+
+    setQrOpen(false);
+
+    const rawStudentId = result?.student_id ?? result?.studentId;
+    const numericStudentId =
+      rawStudentId !== null && rawStudentId !== undefined
+        ? Number(rawStudentId)
+        : NaN;
+
+    if (activeCourse && Number.isFinite(numericStudentId) && numericStudentId > 0) {
+      const expiry = await setStudent24hLock(
+        activeCourse.id,
+        numericStudentId,
+        result?.recorded_at ?? result?.recordedAt ?? new Date().toISOString(),
+      );
+      setLocks((prev) => ({
+        ...prev,
+        [`${activeCourse.id}:${numericStudentId}`]: expiry,
+      }));
+      setExpandedStudentId(numericStudentId);
+    }
+
+    await loadCourses(false);
+    showSuccess('QR procesado', message);
   };
 
   const handleAddClassDate = async () => {
@@ -180,7 +329,7 @@ export default function ActasScreen() {
 
     const cleanDate = sessionDate.trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
-      showError('Fecha inválida', 'Usa el formato YYYY-MM-DD (ejemplo: 2026-12-03).');
+      showWarning('Fecha inválida', 'Usa el formato YYYY-MM-DD (ejemplo: 2026-12-03).');
       return;
     }
 
@@ -197,6 +346,8 @@ export default function ActasScreen() {
 
       setActiveSessionId(created.session_id);
       setSessionReadyDate(created.session_date || cleanDate);
+      // ── NUEVO: sesión recién creada → Open ───────────────────
+      setSessionStatus('Open');
       await loadCourses(false);
 
       showSuccess(
@@ -213,6 +364,46 @@ export default function ActasScreen() {
     }
   };
 
+  // ── NUEVO: cerrar la sesión activa ───────────────────────────
+  const handleCloseSession = () => {
+    if (!activeSessionId || closingSession) return;
+    if (sessionStatus === 'Closed') {
+      showWarning('Clase ya cerrada', 'Esta sesión ya fue cerrada anteriormente.');
+      return;
+    }
+
+    Alert.alert(
+      'Cerrar clase',
+      '¿Seguro que deseas cerrar esta sesión? Los estudiantes ya no podrán registrar asistencia por QR y las acciones manuales quedarán bloqueadas.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Cerrar clase',
+          style: 'destructive',
+          onPress: async () => {
+            setClosingSession(true);
+            try {
+              const res = await closeClassSession(activeSessionId);
+              setSessionStatus('Closed');
+              await loadCourses(false);
+              showSuccess(
+                'Clase cerrada',
+                res?.message || 'La sesión se cerró correctamente.',
+              );
+            } catch (err: any) {
+              showError(
+                'Error al cerrar clase',
+                err?.message || 'No se pudo cerrar la sesión.',
+              );
+            } finally {
+              setClosingSession(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
   const toggleStudentHistory = (studentId: number) => {
     setExpandedStudentId((prev) => (prev === studentId ? null : studentId));
   };
@@ -224,19 +415,34 @@ export default function ActasScreen() {
     if (!activeCourse || savingStudentId !== null) return;
 
     if (!isSessionAdded || !activeSessionId) {
-      showError(
+      showWarning(
         'Agrega la fecha primero',
         'Primero ingresa la fecha de clase y pulsa "Agregar" para guardarla en la base de datos.',
       );
       return;
     }
 
-    const lockExpiry = getStudentLockExpiry(activeCourse.id, student, locks, Date.now());
+    // ── NUEVO: bloqueo si la sesión está cerrada ─────────────
+    if (sessionStatus === 'Closed') {
+      showWarning(
+        'Clase cerrada',
+        'Esta clase ya fue cerrada. No se pueden modificar asistencias.',
+      );
+      return;
+    }
+
+    const currentTick = Date.now();
+    const lockExpiry = getStudentLockExpiry(activeCourse.id, student, locks, currentTick);
     if (lockExpiry) {
+      showWarning(
+        'Registro bloqueado',
+        `Este estudiante ya tiene asistencia registrada. Restan ${formatLockCountdown(lockExpiry, currentTick)}.`,
+      );
       return;
     }
 
     const parsedWeek = Number.parseInt(weekNumber, 10);
+    const cleanObservation = observation.trim();
 
     setSavingStudentId(student.id);
     try {
@@ -244,6 +450,7 @@ export default function ActasScreen() {
         sectionId: activeCourse.id,
         studentId: student.id,
         attendanceStatus: nextStatus,
+        observation: cleanObservation !== '' ? cleanObservation : undefined,
         sessionId: activeSessionId,
         sessionDate: sessionDate.trim(),
         weekNumber:
@@ -259,6 +466,8 @@ export default function ActasScreen() {
         ...prev,
         [`${activeCourse.id}:${student.id}`]: expiry,
       }));
+      setNowTick(Date.now());
+      setObservation('');
 
       await loadCourses(false);
       setExpandedStudentId(student.id);
@@ -279,6 +488,8 @@ export default function ActasScreen() {
       setSavingStudentId(null);
     }
   };
+
+  const isSessionClosed = sessionStatus === 'Closed';
 
   return (
     <SafeAreaView className="flex-1 bg-white">
@@ -315,18 +526,14 @@ export default function ActasScreen() {
           </View>
 
           {loading ? (
-            <View className="py-12 items-center justify-center gap-2">
-              <ActivityIndicator size="large" color={UnefaColors.navy} />
-              <Text className="text-xs font-bold text-slate-500">
-                Cargando secciones e historial...
-              </Text>
-            </View>
+            <ActasListSkeleton rows={5} />
           ) : errorMsg ? (
             <View className="bg-red-50 border border-red-200 rounded-[18px] p-4 gap-3">
               <Text className="text-xs font-black text-red-700">{errorMsg}</Text>
               <Pressable
                 onPress={() => loadCourses(false)}
-                className="self-start px-4 py-2 rounded-xl bg-red-600">
+                className="self-start px-4 py-2 rounded-xl"
+                style={{ backgroundColor: UnefaColors.navy }}>
                 <Text className="text-xs font-black text-white">Reintentar</Text>
               </Pressable>
             </View>
@@ -352,9 +559,7 @@ export default function ActasScreen() {
                       accessibilityRole="button"
                       accessibilityState={{ selected: isActive }}
                       className={`px-3.5 py-2 rounded-xl border ${
-                        isActive
-                          ? 'border-transparent'
-                          : 'border-slate-200 bg-white'
+                        isActive ? 'border-transparent' : 'border-slate-200 bg-white'
                       }`}
                       style={isActive ? { backgroundColor: '#0d9488' } : undefined}>
                       <Text
@@ -411,7 +616,6 @@ export default function ActasScreen() {
                 ]}
               />
 
-              {/* Fecha y semana configurables por el docente + botón Agregar en BD */}
               <View className="bg-white rounded-[18px] p-3.5 border border-slate-200 mt-4 gap-2">
                 <Text className="text-[11px] font-black text-slate-800">
                   Fecha y semana de la sesión (YYYY-MM-DD / Sem)
@@ -424,6 +628,7 @@ export default function ActasScreen() {
                       if (sessionReadyDate && val.trim() !== sessionReadyDate) {
                         setActiveSessionId(null);
                         setSessionReadyDate(null);
+                        setSessionStatus(null);
                       }
                     }}
                     placeholder="2026-12-03"
@@ -439,24 +644,65 @@ export default function ActasScreen() {
                     className="w-16 px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 text-center"
                   />
                   <Pressable
-                    disabled={creatingSession}
+                    disabled={creatingSession || isSessionClosed}
                     onPress={handleAddClassDate}
                     accessibilityRole="button"
                     accessibilityLabel="Agregar fecha de clase"
                     className="flex-row items-center gap-1 px-3 py-2 rounded-xl active:opacity-85"
-                    style={{ backgroundColor: '#0d9488' }}>
+                    style={{
+                      backgroundColor: isSessionClosed ? '#94a3b8' : '#0d9488',
+                    }}>
                     {creatingSession ? (
                       <ActivityIndicator size="small" color="#ffffff" />
                     ) : (
                       <>
                         <CalendarPlus size={14} color="#ffffff" />
-                        <Text className="text-[11px] font-black text-white">
-                          Agregar
-                        </Text>
+                        <Text className="text-[11px] font-black text-white">Agregar</Text>
                       </>
                     )}
                   </Pressable>
                 </View>
+
+                <TextInput
+                  value={observation}
+                  onChangeText={setObservation}
+                  placeholder="Observación opcional para el registro (máx. 255 caracteres)"
+                  placeholderTextColor="#94a3b8"
+                  maxLength={255}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-900"
+                />
+
+                {/* ── NUEVO: botón Cerrar clase ─────────────────── */}
+                {isSessionAdded && !isSessionClosed && (
+                  <Pressable
+                    disabled={closingSession}
+                    onPress={handleCloseSession}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cerrar clase"
+                    className="flex-row items-center justify-center gap-2 px-3 py-2.5 rounded-xl active:opacity-85"
+                    style={{ backgroundColor: '#dc2626' }}>
+                    {closingSession ? (
+                      <ActivityIndicator size="small" color="#ffffff" />
+                    ) : (
+                      <>
+                        <Lock size={14} color="#ffffff" />
+                        <Text className="text-[12px] font-black text-white">
+                          Cerrar clase
+                        </Text>
+                      </>
+                    )}
+                  </Pressable>
+                )}
+
+                {/* ── NUEVO: banner sesión cerrada ──────────────── */}
+                {isSessionAdded && isSessionClosed && (
+                  <View className="flex-row items-center gap-2 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50">
+                    <Lock size={13} color="#b45309" />
+                    <Text className="text-[11px] font-black text-amber-800 flex-1">
+                      Clase cerrada. No se pueden registrar más asistencias.
+                    </Text>
+                  </View>
+                )}
               </View>
 
               <View className="bg-white rounded-[18px] border border-slate-200 mt-4 overflow-hidden">
@@ -478,7 +724,7 @@ export default function ActasScreen() {
                     );
                     const isLocked24h = Boolean(lockExpiry);
                     const actionsDisabled =
-                      isSaving || isLocked24h || !isSessionAdded;
+                      isSaving || isLocked24h || !isSessionAdded || isSessionClosed;
 
                     return (
                       <View
@@ -522,7 +768,7 @@ export default function ActasScreen() {
                             <View className="self-start flex-row items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200">
                               <Clock size={12} color="#b45309" />
                               <Text className="text-[10px] font-black text-amber-800">
-                                Bloqueado 24h ({formatRemainingLock(lockExpiry, nowTick)})
+                                Bloqueado 24h ({formatLockCountdown(lockExpiry, nowTick)})
                               </Text>
                             </View>
                           ) : null}
@@ -600,7 +846,7 @@ export default function ActasScreen() {
                                 Sin registros en la base de datos para esta sección.
                               </Text>
                             ) : (
-                              student.history.map((h) => {
+                              student.history.map((h, hIdx) => {
                                 const isPositive =
                                   h.attendance_status === 'Present' ||
                                   h.attendance_status === 'Late' ||
@@ -609,23 +855,24 @@ export default function ActasScreen() {
                                   h.registration_method || h.recorded_at,
                                 );
                                 const metodo = h.registration_method || 'Sin registro';
-                                const semana = h.week_number ? `Sem ${h.week_number}` : '';
-                                const fechaClase = h.session_date || '';
-                                const fechaRegistro = h.recorded_at
-                                  ? `Reg: ${formatRecordedAt(h.recorded_at)}`
-                                  : 'Sin registro en BD';
+                                const semana = h.week_number ? `Semana ${h.week_number}` : null;
+                                const fechaClase =
+                                  h.session_date || h.attendance_date || 'Fecha pendiente';
+                                const dayLabel = resolveDayOfWeek(h);
+                                const cleanObs =
+                                  h.observation && String(h.observation).trim() !== ''
+                                    ? String(h.observation).trim()
+                                    : null;
 
                                 return (
                                   <View
-                                    key={h.session_id}
+                                    key={`${h.id ?? 'row'}-${h.session_id}-${hIdx}`}
                                     className="rounded-xl border border-slate-200 bg-white px-3 py-2 gap-1.5">
                                     <View className="flex-row items-center justify-between gap-2">
                                       <View className="flex-row flex-wrap items-center gap-1.5 flex-1">
-                                        {fechaClase ? (
-                                          <Text className="text-[11px] font-black text-slate-900">
-                                            {fechaClase}
-                                          </Text>
-                                        ) : null}
+                                        <Text className="text-[11px] font-black text-slate-900">
+                                          {dayLabel ? `${dayLabel} · ${fechaClase}` : fechaClase}
+                                        </Text>
                                         {semana ? (
                                           <View className="px-1.5 py-0.5 rounded-md bg-slate-100">
                                             <Text className="text-[10px] font-extrabold text-slate-700">
@@ -676,8 +923,14 @@ export default function ActasScreen() {
                                     </View>
 
                                     <Text className="text-[10px] font-semibold text-slate-500">
-                                      {fechaRegistro}
+                                      Registrado: {formatRecordedAt(h.recorded_at)}
                                     </Text>
+
+                                    {cleanObs ? (
+                                      <Text className="text-[10px] font-semibold text-slate-700">
+                                        Observación: {cleanObs}
+                                      </Text>
+                                    ) : null}
                                   </View>
                                 );
                               })
@@ -697,7 +950,7 @@ export default function ActasScreen() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Escanear QR de asistencia"
-        onPress={() => setQrOpen(true)}
+        onPress={handleOpenQrModal}
         className="absolute right-5 bottom-6 z-50 w-[60px] h-[60px] rounded-full items-center justify-center"
         style={[styles.fab, { backgroundColor: UnefaColors.gold }]}
         hitSlop={8}>
@@ -707,10 +960,11 @@ export default function ActasScreen() {
       <QrModal
         visible={qrOpen}
         onClose={() => setQrOpen(false)}
-        onScanned={() => {
-          setQrOpen(false);
-          loadCourses(false);
-        }}
+        sectionId={activeCourse?.id ?? null}
+        sessionId={activeSessionId}
+        sessionDate={sessionDate.trim()}
+        weekNumber={parsedWeekNumber}
+        onScanned={handleQrScanned}
       />
     </SafeAreaView>
   );

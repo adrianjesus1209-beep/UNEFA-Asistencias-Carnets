@@ -1,12 +1,14 @@
 /** Registro de asistencias del estudiante: métricas, justificativo digital y avance por cátedra. */
-import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, Pressable, ActivityIndicator, StyleSheet } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, Pressable, StyleSheet, Animated } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MotiView } from 'moti';
 import {
   ListChecks,
   CheckCircle2,
+  XCircle,
+  X,
   Clock,
-  FileCheck2,
-  AlertTriangle,
 } from 'lucide-react-native';
 import { UnefaColors } from '@/constants/theme';
 import {
@@ -16,6 +18,7 @@ import {
 } from '@/services/attendance';
 import type { RoleConfig } from './types';
 import { MetricsGrid } from './MetricsGrid';
+import { MotiSkeleton } from './MotiSkeleton';
 
 export interface EstudianteAsistenciaViewProps {
   config?: RoleConfig;
@@ -23,39 +26,167 @@ export interface EstudianteAsistenciaViewProps {
   onPressSubject?: (sectionId: number, subjectName: string) => void;
 }
 
+type ToastTone = 'error' | 'success';
+
+interface ToastBannerState {
+  visible: boolean;
+  tone: ToastTone;
+  title: string;
+  message: string;
+}
+
+function timingTransition(duration: number, delay = 0): any {
+  return {
+    type: 'timing',
+    duration,
+    delay,
+  };
+}
+
+function MetricCardWithSkeleton({ index = 0 }: { index?: number }) {
+  return (
+    <MotiView
+      from={{ opacity: 0.45, translateY: 8 }}
+      animate={{ opacity: 1, translateY: 0 }}
+      transition={timingTransition(320, index * 70)}
+      className="flex-1 min-w-[45%] bg-white rounded-2xl p-3.5 border border-slate-200 items-center gap-2">
+      <MotiSkeleton width={68} height={24} radius={8} />
+      <MotiSkeleton width={104} height={12} radius={6} />
+    </MotiView>
+  );
+}
+
+function SubjectAttendanceCardSkeleton({ index = 0 }: { index?: number }) {
+  return (
+    <MotiView
+      from={{ opacity: 0.45, translateY: 8 }}
+      animate={{ opacity: 1, translateY: 0 }}
+      transition={timingTransition(350, index * 80)}
+      className="bg-slate-50 rounded-2xl p-3.5 mb-2.5 border border-slate-200 gap-2">
+      <View className="flex-row justify-between items-center">
+        <MotiSkeleton width={64} height={18} radius={6} />
+        <MotiSkeleton width={48} height={20} radius={10} />
+      </View>
+      <MotiSkeleton width={190} height={15} radius={6} />
+      <MotiSkeleton width={135} height={12} radius={6} />
+      <View className="flex-row justify-between items-center pt-2 border-t border-slate-200">
+        <MotiSkeleton width={86} height={12} radius={6} />
+        <MotiSkeleton width={72} height={12} radius={6} />
+      </View>
+    </MotiView>
+  );
+}
+
 export function EstudianteAsistenciaView({
   enrollments: initialEnrollments,
   onPressSubject,
 }: EstudianteAsistenciaViewProps) {
+  const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState<boolean>(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [summary, setSummary] = useState<AttendanceSummary | null>(null);
   const [enrollments, setEnrollments] = useState<StudentEnrollmentAttendance[]>(
     initialEnrollments ?? [],
   );
-  const [justificationSent, setJustificationSent] = useState<boolean>(false);
 
-  const loadAttendances = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const data = await getStudentAttendances();
-      setSummary(data.summary);
-      if (Array.isArray(data.enrollments) && data.enrollments.length > 0) {
-        setEnrollments(data.enrollments);
-      } else if (Array.isArray(initialEnrollments)) {
-        setEnrollments(initialEnrollments);
-      }
-    } catch (err: any) {
-      setErrorMsg(err?.message ?? 'No se pudo cargar el registro de asistencias.');
-    } finally {
-      setLoading(false);
+  // ─────────────────────────────────────────────────────────────
+  // ✅ FIX LOOP INFINITO:
+  //    initialEnrollments se guarda en un ref para que no dispare
+  //    el useEffect/useCallback en cada render del padre.
+  // ─────────────────────────────────────────────────────────────
+  const initialEnrollmentsRef = useRef<StudentEnrollmentAttendance[]>(
+    initialEnrollments ?? [],
+  );
+
+  useEffect(() => {
+    if (Array.isArray(initialEnrollments)) {
+      initialEnrollmentsRef.current = initialEnrollments;
     }
   }, [initialEnrollments]);
 
+  const [toast, setToast] = useState<ToastBannerState>({
+    visible: false,
+    tone: 'error',
+    title: '',
+    message: '',
+  });
+  const toastAnim = useRef(new Animated.Value(0)).current;
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearToastTimer = () => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+  };
+
+  const dismissToast = () => {
+    clearToastTimer();
+    Animated.timing(toastAnim, {
+      toValue: 0,
+      duration: 180,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) {
+        setToast((prev) => ({ ...prev, visible: false }));
+      }
+    });
+  };
+
+  const showToast = (
+    tone: ToastTone,
+    title: string,
+    message: string,
+    durationMs = 3400,
+  ) => {
+    clearToastTimer();
+    setToast({ visible: true, tone, title, message });
+    toastAnim.setValue(0);
+    Animated.timing(toastAnim, {
+      toValue: 1,
+      duration: 220,
+      useNativeDriver: true,
+    }).start();
+
+    toastTimerRef.current = setTimeout(() => {
+      dismissToast();
+    }, durationMs);
+  };
+
+  useEffect(() => {
+    return () => {
+      clearToastTimer();
+    };
+  }, []);
+
+  // ✅ useCallback SIN dependencias → se crea una sola vez
+  const loadAttendances = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await getStudentAttendances();
+      setSummary(data.summary);
+
+      if (Array.isArray(data.enrollments) && data.enrollments.length > 0) {
+        setEnrollments(data.enrollments);
+      } else if (
+        Array.isArray(initialEnrollmentsRef.current) &&
+        initialEnrollmentsRef.current.length > 0
+      ) {
+        setEnrollments(initialEnrollmentsRef.current);
+      }
+    } catch (err: any) {
+      const msg =
+        err?.message ?? 'No se pudo cargar el registro de asistencias.';
+      showToast('error', 'Error al cargar asistencias', msg);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // ✅ useEffect con [] → corre una sola vez al montar
   useEffect(() => {
     loadAttendances();
-  }, [loadAttendances]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const globalPct =
     typeof summary?.global_percentage === 'number'
@@ -73,9 +204,69 @@ export function EstudianteAsistenciaView({
       ? String(summary.critical_absences)
       : '0';
 
+  const isErrorToast = toast.tone === 'error';
+
+  const renderToastBanner = () => {
+    if (!toast.visible) return null;
+
+    return (
+      <Animated.View
+        pointerEvents="box-none"
+        style={{
+          position: 'absolute',
+          top: insets.top + 10,
+          left: 16,
+          right: 16,
+          zIndex: 99999,
+          elevation: 99999,
+          opacity: toastAnim,
+          transform: [
+            {
+              translateY: toastAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [-18, 0],
+              }),
+            },
+          ],
+        }}>
+        <View
+          className={`mx-auto w-full max-w-[480px] rounded-2xl border p-3.5 shadow-xl ${
+            isErrorToast
+              ? 'border-red-700 bg-red-600'
+              : 'border-emerald-700 bg-emerald-600'
+          }`}>
+          <View className="flex-row items-center gap-3">
+            {isErrorToast ? (
+              <XCircle size={20} color="#ffffff" />
+            ) : (
+              <CheckCircle2 size={20} color="#ffffff" />
+            )}
+            <View className="flex-1 gap-0.5">
+              <Text className="text-xs font-black text-white">
+                {toast.title}
+              </Text>
+              <Text className="text-[11px] leading-[16px] text-white/95">
+                {toast.message}
+              </Text>
+            </View>
+            <Pressable
+              onPress={dismissToast}
+              className="h-7 w-7 items-center justify-center rounded-full bg-white/15">
+              <X size={14} color="#ffffff" />
+            </Pressable>
+          </View>
+        </View>
+      </Animated.View>
+    );
+  };
+
   return (
     <View className="gap-5">
-      <View className="bg-white rounded-[18px] p-4 border border-slate-200">
+      <MotiView
+        from={{ opacity: 0.4, translateY: 8 }}
+        animate={{ opacity: 1, translateY: 0 }}
+        transition={timingTransition(300)}
+        className="bg-white rounded-[18px] p-4 border border-slate-200">
         <View className="flex-row items-center gap-2 mb-1">
           <ListChecks size={18} color={UnefaColors.blue} />
           <Text
@@ -90,59 +281,36 @@ export function EstudianteAsistenciaView({
         <Text className="text-xs text-slate-500 leading-relaxed">
           Seguimiento consolidado de asistencia por cátedra y estado de solvencia reglamentaria.
         </Text>
-      </View>
+      </MotiView>
 
-      <MetricsGrid
-        items={[
-          { value: globalPct, label: 'Asistencia global', valueColor: UnefaColors.green },
-          { value: `${attendedHours}/${totalHours}`, label: 'Horas asistidas', valueColor: UnefaColors.blue },
-          { value: solventCount, label: 'Cátedras solventes', valueColor: '#0d9488' },
-          { value: criticalAbsences, label: 'Inasistencias críticas', valueColor: UnefaColors.green },
-        ]}
-      />
-
-      {justificationSent ? (
-        <View className="flex-row items-center gap-3 bg-emerald-50 border border-emerald-300 rounded-2xl p-4">
-          <CheckCircle2 size={20} color="#059669" />
-          <View className="flex-1">
-            <Text className="text-xs font-black text-emerald-900">
-              Solicitud de Justificación Enviada
-            </Text>
-            <Text className="text-[11px] text-emerald-700">
-              Su justificativo fue registrado para revisión por la Coordinación Académica.
-            </Text>
-          </View>
+      {loading ? (
+        <View className="flex-row flex-wrap gap-2.5">
+          <MetricCardWithSkeleton index={0} />
+          <MetricCardWithSkeleton index={1} />
+          <MetricCardWithSkeleton index={2} />
+          <MetricCardWithSkeleton index={3} />
         </View>
       ) : (
-        <View className="bg-white rounded-[18px] p-4 border border-slate-200">
-          <View className="flex-row items-center justify-between mb-2">
-            <View className="flex-row items-center gap-2">
-              <FileCheck2 size={16} color={UnefaColors.blue} />
-              <Text className="text-xs font-black text-slate-900">
-                Justificación de Inasistencia
-              </Text>
-            </View>
-            <View className="px-2 py-0.5 rounded bg-blue-50">
-              <Text className="text-[10px] font-bold text-unefa-blue">Digital</Text>
-            </View>
-          </View>
-          <Text className="text-xs text-slate-500 mb-3 leading-4">
-            Si tuviste una falta justificada por motivos de salud o laborales, puedes consignar tu
-            comprobante digital.
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Consignar justificativo de inasistencia"
-            onPress={() => setJustificationSent(true)}
-            className="py-2.5 px-4 rounded-xl items-center bg-slate-100 border border-slate-300 active:bg-slate-200">
-            <Text className="text-xs font-black text-slate-800">
-              Consignar Justificativo Médico / Laboral
-            </Text>
-          </Pressable>
-        </View>
+        <MotiView
+          from={{ opacity: 0, translateY: 10 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={timingTransition(320, 60)}>
+          <MetricsGrid
+            items={[
+              { value: globalPct, label: 'Asistencia global', valueColor: UnefaColors.green },
+              { value: `${attendedHours}/${totalHours}`, label: 'Horas asistidas', valueColor: UnefaColors.blue },
+              { value: solventCount, label: 'Cátedras solventes', valueColor: '#0d9488' },
+              { value: criticalAbsences, label: 'Inasistencias críticas', valueColor: UnefaColors.green },
+            ]}
+          />
+        </MotiView>
       )}
 
-      <View className="bg-white rounded-[18px] p-4 border border-slate-200">
+      <MotiView
+        from={{ opacity: 0.4, translateY: 8 }}
+        animate={{ opacity: 1, translateY: 0 }}
+        transition={timingTransition(340, 160)}
+        className="bg-white rounded-[18px] p-4 border border-slate-200">
         <View className="flex-row justify-between items-start mb-3.5">
           <View>
             <Text className="text-base font-black text-slate-900">
@@ -159,15 +327,10 @@ export function EstudianteAsistenciaView({
         </View>
 
         {loading ? (
-          <View className="py-6 items-center justify-center">
-            <ActivityIndicator size="small" color={UnefaColors.navy} />
-            <Text className="text-xs font-semibold text-slate-500 mt-2">
-              Cargando asignaturas...
-            </Text>
-          </View>
-        ) : errorMsg ? (
-          <View className="bg-red-50 border border-red-200 rounded-2xl p-3.5">
-            <Text className="text-xs font-bold text-red-700">{errorMsg}</Text>
+          <View>
+            <SubjectAttendanceCardSkeleton index={0} />
+            <SubjectAttendanceCardSkeleton index={1} />
+            <SubjectAttendanceCardSkeleton index={2} />
           </View>
         ) : enrollments.length === 0 ? (
           <View className="bg-slate-50 rounded-2xl p-4 border border-slate-200">
@@ -176,57 +339,57 @@ export function EstudianteAsistenciaView({
             </Text>
           </View>
         ) : (
-          enrollments.map((item) => {
+          enrollments.map((item, idx) => {
             const pctNum = Number(item.attendance_percentage ?? 0);
             const pctText = Number.isFinite(pctNum) ? `${pctNum.toFixed(1)}%` : '0.0%';
 
             return (
-              <Pressable
+              <MotiView
                 key={String(item.section_id)}
-                disabled={!onPressSubject}
-                onPress={() => onPressSubject?.(Number(item.section_id), item.subject_name)}
-                className="bg-slate-50 rounded-2xl p-3.5 mb-2.5 border border-slate-200 active:opacity-80">
-                <View className="flex-row justify-between items-center mb-1.5">
-                  <View className="bg-slate-200 px-1.5 py-0.5 rounded-md">
-                    <Text className="text-[10px] font-black text-slate-700 font-mono">
-                      {item.subject_code}
-                    </Text>
+                from={{ opacity: 0, translateY: 10 }}
+                animate={{ opacity: 1, translateY: 0 }}
+                transition={timingTransition(280, idx * 70)}>
+                <Pressable
+                  disabled={!onPressSubject}
+                  onPress={() => onPressSubject?.(Number(item.section_id), item.subject_name)}
+                  className="bg-slate-50 rounded-2xl p-3.5 mb-2.5 border border-slate-200 active:opacity-80">
+                  <View className="flex-row justify-between items-center mb-1.5">
+                    <View className="bg-slate-200 px-1.5 py-0.5 rounded-md">
+                      <Text className="text-[10px] font-black text-slate-700 font-mono">
+                        {item.subject_code}
+                      </Text>
+                    </View>
+                    <View
+                      className="px-2 py-0.5 rounded-xl"
+                      style={{ backgroundColor: 'rgba(4, 15, 217, 0.1)' }}>
+                      <Text className="text-[11px] font-black" style={{ color: UnefaColors.blue }}>
+                        {pctText}
+                      </Text>
+                    </View>
                   </View>
-                  <View
-                    className="px-2 py-0.5 rounded-xl"
-                    style={{ backgroundColor: 'rgba(4, 15, 217, 0.1)' }}>
-                    <Text className="text-[11px] font-black" style={{ color: UnefaColors.blue }}>
-                      {pctText}
-                    </Text>
-                  </View>
-                </View>
 
-                <Text className="text-sm font-black text-slate-900 mb-0.5">{item.subject_name}</Text>
-                <Text className="text-xs text-slate-500 mb-2">{item.teacher_name}</Text>
+                  <Text className="text-sm font-black text-slate-900 mb-0.5">{item.subject_name}</Text>
+                  <Text className="text-xs text-slate-500 mb-2">{item.teacher_name}</Text>
 
-                <View className="flex-row justify-between items-center pt-2" style={styles.footerBorder}>
-                  <View className="flex-row items-center gap-1">
-                    <Clock size={12} color="#64748b" />
-                    <Text className="text-[11px] font-semibold text-slate-400">
-                      {item.classroom ? `Aula ${item.classroom}` : 'Sección activa'}
+                  <View className="flex-row justify-between items-center pt-2" style={styles.footerBorder}>
+                    <View className="flex-row items-center gap-1">
+                      <Clock size={12} color="#64748b" />
+                      <Text className="text-[11px] font-semibold text-slate-400">
+                        {item.classroom ? `Aula ${item.classroom}` : 'Sección activa'}
+                      </Text>
+                    </View>
+                    <Text className="text-[11px] font-bold" style={{ color: UnefaColors.blue }}>
+                      {item.attended_sessions ?? 0}/{item.total_sessions ?? 0} sesiones
                     </Text>
                   </View>
-                  <Text className="text-[11px] font-bold" style={{ color: UnefaColors.blue }}>
-                    {item.attended_sessions ?? 0}/{item.total_sessions ?? 0} sesiones
-                  </Text>
-                </View>
-              </Pressable>
+                </Pressable>
+              </MotiView>
             );
           })
         )}
+      </MotiView>
 
-        <View className="flex-row items-center gap-2 mt-2 pt-2 border-t border-slate-100 justify-center">
-          <AlertTriangle size={14} color="#d97706" />
-          <Text className="text-[11px] font-semibold text-slate-500">
-            Límite mínimo aprobatorio reglamentario: 75% de asistencia
-          </Text>
-        </View>
-      </View>
+      {renderToastBanner()}
     </View>
   );
 }

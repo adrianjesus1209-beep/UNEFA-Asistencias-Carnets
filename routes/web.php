@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CarnetController;
 use App\Http\Controllers\CoordinatorController;
 use App\Http\Controllers\DirectorController;
 use App\Http\Controllers\LoginController;
@@ -18,6 +19,15 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('landing.index');
 })->name('landing');
+
+/*
+|--------------------------------------------------------------------------
+| Escaneo externo de carnet (público, sin auth, devuelve HTML)
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/carnet/scan/{token}', [CarnetController::class, 'scanPage'])
+    ->name('carnet.scan.page');
 
 /*
 |--------------------------------------------------------------------------

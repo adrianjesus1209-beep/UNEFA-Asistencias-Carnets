@@ -1,4 +1,3 @@
-// src/services/api.ts
 import Constants from 'expo-constants';
 import { getToken } from './tokenStorage';
 
@@ -20,12 +19,14 @@ export async function apiRequest<T>(
   path: string,
   { method = 'GET', body, token, headers = {} }: RequestOptions = {},
 ): Promise<T> {
-  const url = `${API_URL}${path.startsWith('/') ? path : `/${path}`}`;
+  const baseUrl = API_URL.replace(/\/+$/, '');
+  const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
   const effectiveToken = token === undefined ? await getToken() : token;
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
 
   const finalHeaders: Record<string, string> = {
     Accept: 'application/json',
-    'Content-Type': 'application/json',
+    ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
     ...headers,
   };
 
@@ -35,9 +36,11 @@ export async function apiRequest<T>(
 
   const serializedBody =
     body !== undefined
-      ? typeof body === 'string'
-        ? body
-        : JSON.stringify(body)
+      ? isFormData
+        ? (body as FormData)
+        : typeof body === 'string'
+          ? body
+          : JSON.stringify(body)
       : undefined;
 
   const response = await fetch(url, {

@@ -13,6 +13,10 @@ interface UserAccountDAOInterface
     public function findByEmail(string $email): ?UserAccount;
     public function findByIdNumber(string $idType, string $idNumber): ?UserAccount;
 
+    // --- Búsquedas para carnet/QR ---
+    public function findByQrToken(string $qrToken): ?object;
+    public function findByCredentialNumber(string $credentialNumber): ?object;
+
     // --- Creación / actualización ---
     public function create(array $data): UserAccount;
     public function updateStatus(int $id, string $status): bool;
@@ -37,4 +41,18 @@ interface UserAccountDAOInterface
     public function activeCoordinatorsWithProfile(): Collection;
     public function isActiveCoordinator(int $userId): bool;
     public function countActiveStaff(): int;
+
+        // --- Coordinator ---
+    public function teachersByCareer(int $careerId): Collection;
+    public function teachersFromOtherCareers(int $careerId): Collection;
+    public function coordinatorsWithProfile(): Collection;
+    public function directorsWithProfile(): Collection;
+    public function studentsByCareer(int $careerId): Collection;
+    public function findWithProfileById(int $userId): ?object;
+    public function upsertTeacherRole(int $userId, string $credentialNumber): void;
+    public function updateStatusAndRoles(int $userId, string $status, bool $isActive): void;
+    public function assignCareerIfNull(int $profileId, int $careerId): void;
+    public function usernameExists(string $username): bool;
+    public function isActiveTeacher(int $userId): bool;
+    public function findRoleByName(array $names): ?object;
 }

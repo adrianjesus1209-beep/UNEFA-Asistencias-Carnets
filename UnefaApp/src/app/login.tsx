@@ -6,6 +6,7 @@ import {
   TextInput,
   Pressable,
   ActivityIndicator,
+  Modal,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -15,49 +16,78 @@ import { Header } from '@/components/Header';
 import { BottomNav } from '@/components/BottomNav';
 import { QrModal } from '@/components/QrModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { login } from '@/services/auth';
+import { getActiveAcademicPeriod, login } from '@/services/auth';
 import { useAuth } from '@/context/AuthContext';
+import { useAlert } from '@/context/AlertContext';
 
 export default function LoginScreen() {
   const router = useRouter();
   const { refreshUser } = useAuth();
+  const { showError, showSuccess } = useAlert();
   const redirectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [activeTab, setActiveTab] = useState<'estudiante' | 'personal'>('estudiante');
   const [nacionalidad, setNacionalidad] = useState<'V' | 'E'>('V');
   const [cedula, setCedula] = useState('');
   const [password, setPassword] = useState('');
+  const [directorCode, setDirectorCode] = useState('');
+  const [directorModalVisible, setDirectorModalVisible] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [showForgotNote, setShowForgotNote] = useState(false);
+  const [currentPeriod, setCurrentPeriod] = useState<string>('En curso');
 
-  const [errorMsg, setErrorMsg] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
 
   useEffect(() => {
+    let isMounted = true;
+
+    getActiveAcademicPeriod().then((periodName) => {
+      if (isMounted && periodName) {
+        setCurrentPeriod(periodName);
+      }
+    });
+
     return () => {
+      isMounted = false;
       if (redirectTimeoutRef.current) {
         clearTimeout(redirectTimeoutRef.current);
       }
     };
   }, []);
 
-  const clearMessages = () => {
-    setErrorMsg('');
-    setSuccessMsg('');
+  const resetDirectorChallenge = () => {
+    setDirectorModalVisible(false);
+    setDirectorCode('');
   };
 
-  const handleSubmit = async () => {
-    clearMessages();
-
+  const performLogin = async (overrideDirectorCode?: string) => {
     if (!cedula.trim() || !password.trim()) {
-      setErrorMsg('Ingresa tu número de cédula y tu contraseña institucional.');
+      showError(
+        'Datos incompletos',
+        'Ingresa tu numero de cedula y tu contrasena institucional.',
+      );
       return;
     }
 
     if (!/^\d+$/.test(cedula.trim())) {
-      setErrorMsg('El documento de identidad debe contener solo números.');
+      showError(
+        'Cedula invalida',
+        'El documento de identidad debe contener solo numeros.',
+      );
+      return;
+    }
+
+    const codeToSend = (
+      overrideDirectorCode !== undefined ? overrideDirectorCode : directorCode
+    )
+      .trim()
+      .toUpperCase();
+
+    if (directorModalVisible && overrideDirectorCode !== undefined && !codeToSend) {
+      showError(
+        'Codigo requerido',
+        'Ingresa el codigo de acceso exclusivo del Director para continuar.',
+      );
       return;
     }
 
@@ -70,11 +100,16 @@ export default function LoginScreen() {
         login: loginInput,
         password: password.trim(),
         device_name: `unefa-app-${nacionalidad}${cedula.trim()}`,
+        ...(codeToSend ? { director_code: codeToSend } : {}),
       });
 
+      setDirectorModalVisible(false);
       await refreshUser();
 
-      setSuccessMsg(response.message);
+      showSuccess(
+        'Acceso concedido',
+        response.message || 'Inicio de sesion exitoso.',
+      );
 
       if (redirectTimeoutRef.current) {
         clearTimeout(redirectTimeoutRef.current);
@@ -82,22 +117,44 @@ export default function LoginScreen() {
 
       redirectTimeoutRef.current = setTimeout(() => {
         router.replace('/dashboard' as any);
-      }, 250);
+      }, 900);
     } catch (error: any) {
-      setErrorMsg(error?.message ?? 'Error al iniciar sesión.');
+      const msg = String(error?.message ?? 'Error al iniciar sesion.');
+      const normalizedMsg = msg.toLowerCase();
+
+      if (
+        normalizedMsg.includes('director') ||
+        normalizedMsg.includes('codigo') ||
+        normalizedMsg.includes('código')
+      ) {
+        if (normalizedMsg.includes('vencido')) {
+          setDirectorCode('');
+        }
+        setDirectorModalVisible(true);
+      }
+
+      showError('Error de acceso', msg);
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleSubmit = async () => {
+    await performLogin(directorModalVisible ? directorCode : undefined);
+  };
+
+  const handleConfirmDirectorCode = async () => {
+    await performLogin(directorCode);
+  };
+
   const selectTab = (tab: 'estudiante' | 'personal') => {
     setActiveTab(tab);
-    clearMessages();
+    resetDirectorChallenge();
   };
 
   return (
     <SafeAreaView className="flex-1 bg-white">
-      <Header subtitle="Portal en línea" showBack={true} />
+      <Header subtitle="Portal en linea" showBack={true} />
 
       <ScrollView
         className="flex-1"
@@ -118,16 +175,16 @@ export default function LoginScreen() {
                 </View>
                 <View>
                   <Text className="mb-[3px] text-[10px] font-semibold tracking-[1px] text-white/75">
-                    PORTAL ACADÉMICO
+                    PORTAL ACADEMICO
                   </Text>
                   <Text className="text-[17px] font-black text-white">
-                    Portal en línea
+                    Portal en linea
                   </Text>
                 </View>
               </View>
               <View className="rounded-full bg-unefa-gold px-2.5 py-1.5">
                 <Text className="text-[11px] font-black text-unefa-navy">
-                  2026-I
+                  {currentPeriod}
                 </Text>
               </View>
             </View>
@@ -146,13 +203,13 @@ export default function LoginScreen() {
                 </View>
                 <View className="rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1">
                   <Text className="text-[11px] font-bold text-slate-600">
-                    Periodo 2026-I
+                    Periodo {currentPeriod}
                   </Text>
                 </View>
               </View>
 
               <Text className="mb-1.5 text-[26px] font-black text-neutral-950">
-                Iniciar sesión
+                Iniciar sesion
               </Text>
               <Text className="text-[13px] leading-[18px] text-slate-600">
                 Selecciona tu tipo de usuario para continuar con el acceso.
@@ -169,7 +226,7 @@ export default function LoginScreen() {
                 accessibilityState={{ selected: activeTab === 'personal' }}>
                 <Users
                   size={17}
-                  color={activeTab === 'personal' ? '#1941c6' : '#475569'}
+                  color={activeTab === 'personal' ? '#ffffff' : '#475569'}
                 />
                 <Text
                   className={`text-xs font-extrabold ${
@@ -186,22 +243,6 @@ export default function LoginScreen() {
                 : 'Ingresa con tu documento de identidad y clave institucional del personal.'}
             </Text>
 
-            {errorMsg ? (
-              <View className="mb-4 rounded-xl border border-red-300 bg-red-100 p-3">
-                <Text className="text-[13px] font-bold text-unefa-red">
-                  {errorMsg}
-                </Text>
-              </View>
-            ) : null}
-
-            {successMsg ? (
-              <View className="mb-4 rounded-xl border border-green-300 bg-green-100 p-3">
-                <Text className="text-[13px] font-bold leading-[18px] text-unefa-green">
-                  {successMsg}
-                </Text>
-              </View>
-            ) : null}
-
             <View className="mb-[18px]">
               <Text className="mb-1.5 text-[13px] font-bold text-neutral-950">
                 Documento de identidad
@@ -214,7 +255,7 @@ export default function LoginScreen() {
                     }`}
                     onPress={() => {
                       setNacionalidad('V');
-                      clearMessages();
+                      resetDirectorChallenge();
                     }}>
                     <Text
                       className={`text-[13px] font-extrabold ${
@@ -229,7 +270,7 @@ export default function LoginScreen() {
                     }`}
                     onPress={() => {
                       setNacionalidad('E');
-                      clearMessages();
+                      resetDirectorChallenge();
                     }}>
                     <Text
                       className={`text-[13px] font-extrabold ${
@@ -245,12 +286,12 @@ export default function LoginScreen() {
                   value={cedula}
                   onChangeText={(val) => {
                     setCedula(val.replace(/\D/g, ''));
-                    clearMessages();
+                    resetDirectorChallenge();
                   }}
                   keyboardType="numeric"
                   maxLength={12}
                   returnKeyType="next"
-                  accessibilityLabel="Número de cédula"
+                  accessibilityLabel="Numero de cedula"
                   placeholder="Ej. 28123456"
                   placeholderTextColor="#94a3b8"
                 />
@@ -260,9 +301,9 @@ export default function LoginScreen() {
             <View className="mb-[18px]">
               <View className="mb-1.5 flex-row items-center justify-between">
                 <Text className="text-[13px] font-bold text-neutral-950">
-                  Contraseña institucional
+                  Contrasena institucional
                 </Text>
-                <Pressable onPress={() => setShowForgotNote((prev) => !prev)}>
+                <Pressable onPress={() => router.push('/recuperar-password' as any)}>
                   <Text className="text-xs font-bold text-unefa-blue">
                     ¿La olvidaste?
                   </Text>
@@ -275,11 +316,12 @@ export default function LoginScreen() {
                   value={password}
                   onChangeText={(val) => {
                     setPassword(val);
-                    clearMessages();
+                    resetDirectorChallenge();
                   }}
                   secureTextEntry={!showPassword}
                   returnKeyType="go"
-                  accessibilityLabel="Contraseña institucional"
+                  onSubmitEditing={handleSubmit}
+                  accessibilityLabel="Contrasena institucional"
                   placeholder="••••••••••••"
                   placeholderTextColor="#94a3b8"
                 />
@@ -291,13 +333,6 @@ export default function LoginScreen() {
                   </Text>
                 </Pressable>
               </View>
-
-              {showForgotNote && (
-                <Text className="mt-1.5 text-[11px] italic leading-4 text-unefa-goldDark">
-                  Contacta al departamento de Control de Estudios de tu núcleo
-                  para el restablecimiento de la clave institucional.
-                </Text>
-              )}
             </View>
 
             <Pressable
@@ -305,7 +340,7 @@ export default function LoginScreen() {
               onPress={handleSubmit}
               disabled={isLoading}
               accessibilityRole="button">
-              {isLoading ? (
+              {isLoading && !directorModalVisible ? (
                 <ActivityIndicator color={UnefaColors.navy} size="small" />
               ) : (
                 <Text className="text-[15px] font-black text-unefa-navy">
@@ -316,7 +351,7 @@ export default function LoginScreen() {
 
             <View className="mt-6 gap-2.5 border-t border-slate-300 pt-4">
               <Text className="text-center text-xs font-semibold text-slate-600">
-                ¿Todavía no tienes cuenta?
+                ¿Todavia no tienes cuenta?
               </Text>
               <Pressable
                 className="flex-row items-center justify-center rounded-[14px] border border-slate-300 py-3.5"
@@ -328,7 +363,7 @@ export default function LoginScreen() {
             </View>
 
             <Text className="mt-5 text-center text-[11px] leading-4 text-slate-500">
-              Conexión segura con el servidor de la UNEFA.{'\n'}
+              Conexion segura con el servidor de la UNEFA.{'\n'}
               Uso exclusivo para la comunidad universitaria autorizada.
             </Text>
           </View>
@@ -338,8 +373,8 @@ export default function LoginScreen() {
               ¿Necesitas ayuda?
             </Text>
             <Text className="mb-2.5 text-xs leading-[18px] text-slate-600">
-              Si no recuerdas tu clave o tu usuario no está activo, acude a la
-              Unidad de Control de Estudios de tu núcleo.
+              Si no recuerdas tu clave o tu usuario no esta activo, acude a la
+              Unidad de Control de Estudios de tu nucleo.
             </Text>
             <Pressable onPress={() => router.push('/landing')}>
               <Text className="text-[13px] font-extrabold text-unefa-blue">
@@ -349,8 +384,73 @@ export default function LoginScreen() {
           </View>
         </View>
       </ScrollView>
+
+      <Modal
+        visible={directorModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isLoading) setDirectorModalVisible(false);
+        }}>
+        <View
+          className="flex-1 items-center justify-center px-5"
+          style={{ backgroundColor: 'rgba(6, 21, 42, 0.55)' }}>
+          <View className="w-full max-w-[400px] rounded-[22px] border border-slate-200 bg-white p-5 shadow-xl">
+            <Text
+              className="mb-1 text-lg font-black"
+              style={{ color: UnefaColors.blue }}>
+              Codigo de acceso del Director
+            </Text>
+            <Text className="mb-4 text-xs leading-[18px] text-slate-600">
+              Se detecto una cuenta con rol de Director. Ingresa el codigo de
+              acceso para iniciar sesion.
+            </Text>
+
+            <TextInput
+              className="mb-4 h-12 rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-bold tracking-widest text-neutral-950"
+              value={directorCode}
+              onChangeText={(val) => setDirectorCode(val.toUpperCase())}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={20}
+              returnKeyType="go"
+              onSubmitEditing={handleConfirmDirectorCode}
+              accessibilityLabel="Codigo de acceso del Director"
+              placeholder="Ej. BCQFE0"
+              placeholderTextColor="#94a3b8"
+            />
+
+            <View className="flex-row gap-2.5">
+              <Pressable
+                className="flex-1 items-center justify-center rounded-xl border border-slate-300 py-3"
+                onPress={() => setDirectorModalVisible(false)}
+                disabled={isLoading}>
+                <Text className="text-xs font-bold text-slate-700">
+                  Cancelar
+                </Text>
+              </Pressable>
+
+              <Pressable
+                className="flex-1 flex-row items-center justify-center rounded-xl py-3"
+                style={{ backgroundColor: UnefaColors.gold }}
+                onPress={handleConfirmDirectorCode}
+                disabled={isLoading}>
+                {isLoading ? (
+                  <ActivityIndicator color={UnefaColors.navy} size="small" />
+                ) : (
+                  <Text
+                    className="text-xs font-black"
+                    style={{ color: UnefaColors.navy }}>
+                    Verificar y acceder
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       <BottomNav activeTab="portal" onOpenQr={() => setQrOpen(true)} />
-      <QrModal visible={qrOpen} onClose={() => setQrOpen(false)} />
     </SafeAreaView>
   );
 }

@@ -1,11 +1,24 @@
 /** Formulario de creación de cuenta con validación de campos y confirmación de datos antes de ir al portal. */
-import React, { useState } from 'react';
-import { View, Text, ScrollView, TextInput, Pressable } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  TextInput,
+  Pressable,
+  ActivityIndicator,
+  Alert,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Header } from '@/components/Header';
 import { BottomNav } from '@/components/BottomNav';
-import { QrModal } from '@/components/QrModal';
+import { Header } from '@/components/Header';
+import { UnefaColors } from '@/constants/theme';
+import {
+  getCareers,
+  registerStudent,
+  type CareerItem,
+} from '@/services/auth';
 
 export default function RegistroScreen() {
   const router = useRouter();
@@ -17,13 +30,44 @@ export default function RegistroScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+
+  const [careers, setCareers] = useState<CareerItem[]>([]);
+  const [selectedCareerId, setSelectedCareerId] = useState<number | null>(null);
+  const [loadingCareers, setLoadingCareers] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const [registered, setRegistered] = useState(false);
+  const [registeredMessage, setRegisteredMessage] = useState('');
   const [qrOpen, setQrOpen] = useState(false);
 
-  const handleRegister = () => {
-    setErrorMessage('');
+  useEffect(() => {
+    let active = true;
 
+    getCareers()
+      .then((list: CareerItem[]) => {
+        if (!active) return;
+        setCareers(list);
+        if (list.length > 0) {
+          setSelectedCareerId(list[0].id);
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingCareers(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selectedCareer =
+    careers.find((c: CareerItem) => c.id === selectedCareerId) ?? null;
+
+  const showErrorPopup = (message: string) => {
+    Alert.alert('Error de registro', message, [{ text: 'Aceptar' }]);
+  };
+
+  const handleRegister = async () => {
     if (
       !firstName.trim() ||
       !lastName.trim() ||
@@ -32,31 +76,68 @@ export default function RegistroScreen() {
       !password ||
       !confirmPassword
     ) {
-      setErrorMessage('Completa todos los campos para crear tu cuenta.');
+      showErrorPopup('Completa todos los campos para crear tu cuenta.');
+      return;
+    }
+
+    if (!selectedCareerId) {
+      showErrorPopup('Selecciona una carrera para crear tu cuenta.');
       return;
     }
 
     if (!/^\d+$/.test(identityNumber.trim())) {
-      setErrorMessage('La cédula debe contener solo números.');
+      showErrorPopup('La cédula debe contener solo números.');
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setErrorMessage('Ingresa un correo electrónico válido.');
+      showErrorPopup('Ingresa un correo electrónico válido.');
       return;
     }
 
     if (password.length < 8) {
-      setErrorMessage('La contraseña debe tener al menos 8 caracteres.');
+      showErrorPopup('La contraseña debe tener al menos 8 caracteres.');
       return;
     }
 
     if (password !== confirmPassword) {
-      setErrorMessage('Las contraseñas no coinciden.');
+      showErrorPopup('Las contraseñas no coinciden.');
       return;
     }
 
-    setRegistered(true);
+    setIsSubmitting(true);
+
+    try {
+      const response = await registerStudent({
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        nationality,
+        identity_number: identityNumber.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+        password_confirmation: confirmPassword,
+        career_id: selectedCareerId,
+      });
+
+      const successMsg =
+        response.message ||
+        'Cuenta registrada.';
+      setRegisteredMessage(successMsg);
+      setRegistered(true);
+
+      Alert.alert('Registro exitoso', successMsg, [
+        {
+          text: 'Ir al portal',
+          onPress: () => router.replace('/login'),
+        },
+      ]);
+    } catch (error: any) {
+      showErrorPopup(
+        String(error?.message ?? 'No se pudo completar el registro.'),
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -67,6 +148,7 @@ export default function RegistroScreen() {
         className="flex-1"
         contentContainerClassName="items-center pb-24"
         keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled
         showsVerticalScrollIndicator={false}>
         <View className="w-full max-w-[480px] px-4 pt-5">
           <View className="mb-4 rounded-[18px] border border-unefa-blue/15 bg-unefa-blue/[0.05] p-5">
@@ -91,7 +173,7 @@ export default function RegistroScreen() {
                   Datos validados
                 </Text>
                 <Text className="mb-5 text-center text-sm leading-5 text-slate-600">
-                  El formulario se completó correctamente. La creación de la cuenta requiere conexión con el servicio institucional.
+                  {registeredMessage}
                 </Text>
                 <Pressable
                   className="w-full items-center rounded-[14px] bg-unefa-gold py-3.5"
@@ -108,19 +190,9 @@ export default function RegistroScreen() {
                   Completa la información para solicitar tu cuenta.
                 </Text>
 
-                {errorMessage ? (
-                  <View
-                    className="mb-4 rounded-xl border border-red-300 bg-red-50 p-3"
-                    accessibilityRole="alert">
-                    <Text className="text-[13px] font-bold text-unefa-red">
-                      {errorMessage}
-                    </Text>
-                  </View>
-                ) : null}
-
                 <View className="mb-4">
                   <Text className="mb-1.5 text-[13px] font-bold text-neutral-950">
-                    Nombre *
+                    Nombres *
                   </Text>
                   <TextInput
                     className="h-12 rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm text-neutral-950"
@@ -136,7 +208,7 @@ export default function RegistroScreen() {
 
                 <View className="mb-4">
                   <Text className="mb-1.5 text-[13px] font-bold text-neutral-950">
-                    Apellido *
+                    Apellidos *
                   </Text>
                   <TextInput
                     className="h-12 rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm text-neutral-950"
@@ -238,7 +310,7 @@ export default function RegistroScreen() {
                     />
                     <Pressable
                       className="absolute right-3 px-2 py-1"
-                      onPress={() => setShowPassword((current) => !current)}
+                      onPress={() => setShowPassword((current: boolean) => !current)}
                       accessibilityRole="button"
                       accessibilityLabel={showPassword ? 'Ocultar contraseñas' : 'Mostrar contraseñas'}>
                       <Text className="text-xs font-bold text-unefa-blue">
@@ -248,23 +320,121 @@ export default function RegistroScreen() {
                   </View>
                 </View>
 
-                <Pressable
-                  className="items-center rounded-[14px] bg-unefa-gold py-4 shadow-sm"
-                  onPress={handleRegister}
-                  accessibilityRole="button">
-                  <Text className="text-[15px] font-black text-unefa-navy">
-                    Crear cuenta
+                <View className="mb-5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+                  <Text className="mb-1 text-[11px] font-extrabold uppercase tracking-[0.8px] text-unefa-blue">
+                    Carrera seleccionada
                   </Text>
+                  <Text className="mb-3 text-[15px] font-black text-neutral-950">
+                    {loadingCareers
+                      ? 'Cargando carreras...'
+                      : selectedCareer
+                        ? selectedCareer.career_name
+                        : 'Sin carrera seleccionada'}
+                  </Text>
+
+                  <Text className="mb-2 text-[13px] font-bold text-neutral-950">
+                    Elige tu carrera 
+                  </Text>
+
+                  {loadingCareers ? (
+                    <View className="h-12 items-center justify-center rounded-xl border border-slate-300 bg-white">
+                      <ActivityIndicator size="small" color={UnefaColors.blue} />
+                    </View>
+                  ) : (
+                    <ScrollView
+                      style={{ maxHeight: 220, paddingRight: 4 }}
+                      nestedScrollEnabled
+                      keyboardShouldPersistTaps="handled"
+                      showsVerticalScrollIndicator={true}
+                      persistentScrollbar={true}>
+                      <View style={{ gap: 8 }}>
+                        {careers.map((career: CareerItem) => {
+                          const selected = selectedCareerId === career.id;
+                          return (
+                            <Pressable
+                              key={career.id}
+                              onPress={() => setSelectedCareerId(career.id)}
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                borderRadius: 12,
+                                borderWidth: 1.5,
+                                borderColor: selected ? UnefaColors.blue : '#cbd5e1',
+                                backgroundColor: selected ? '#eff6ff' : '#ffffff',
+                                paddingHorizontal: 14,
+                                paddingVertical: 12,
+                              }}>
+                              <View style={{ flex: 1, paddingRight: 8 }}>
+                                <Text
+                                  style={{
+                                    fontSize: 13,
+                                    fontWeight: selected ? '800' : '600',
+                                    color: selected ? UnefaColors.blue : '#0a0a0a',
+                                  }}>
+                                  {career.career_name}
+                                </Text>
+                                {career.career_code ? (
+                                  <Text
+                                    style={{
+                                      marginTop: 2,
+                                      fontSize: 11,
+                                      fontWeight: '600',
+                                      color: '#64748b',
+                                    }}>
+                                    Código: {career.career_code}
+                                  </Text>
+                                ) : null}
+                              </View>
+                              <View
+                                style={{
+                                  width: 20,
+                                  height: 20,
+                                  borderRadius: 10,
+                                  borderWidth: 1.5,
+                                  borderColor: selected ? UnefaColors.blue : '#94a3b8',
+                                  backgroundColor: selected ? UnefaColors.blue : '#ffffff',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}>
+                                {selected ? (
+                                  <View
+                                    style={{
+                                      width: 8,
+                                      height: 8,
+                                      borderRadius: 4,
+                                      backgroundColor: '#ffffff',
+                                    }}
+                                  />
+                                ) : null}
+                              </View>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </ScrollView>
+                  )}
+                </View>
+
+                <Pressable
+                  className="flex-row items-center justify-center rounded-[14px] bg-unefa-gold py-4 shadow-sm"
+                  onPress={handleRegister}
+                  disabled={isSubmitting || loadingCareers}
+                  accessibilityRole="button">
+                  {isSubmitting ? (
+                    <ActivityIndicator size="small" color={UnefaColors.navy} />
+                  ) : (
+                    <Text className="text-[15px] font-black text-unefa-navy">
+                      Crear cuenta
+                    </Text>
+                  )}
                 </Pressable>
               </>
             )}
           </View>
         </View>
       </ScrollView>
-
-      {/* La barra y el acceso al lector QR permanecen disponibles durante el registro. */}
-      <BottomNav activeTab="registro" onOpenQr={() => setQrOpen(true)} />
-      <QrModal visible={qrOpen} onClose={() => setQrOpen(false)} />
+      <BottomNav activeTab="portal" onOpenQr={() => setQrOpen(true)} />
     </SafeAreaView>
   );
 }

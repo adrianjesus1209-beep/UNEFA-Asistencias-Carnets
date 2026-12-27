@@ -1,4 +1,4 @@
-/** Paleta UnefaColors, colores semánticos de tema claro, fuentes por plataforma, espaciados y anchos máximos. */
+/** Paleta UnefaColors, colores semánticos de tema claro/oscuro, fuentes por plataforma, espaciados y anchos máximos. */
 import { Platform } from 'react-native';
 
 export const UnefaColors = {
@@ -32,6 +32,22 @@ export const Colors = {
     borderGrid: '#cbd5e1',
     primary: UnefaColors.blue,
     accent: UnefaColors.gold,
+  },
+  dark: {
+    text: '#f8fafc',
+    textSecondary: '#cbd5e1',
+    textMuted: '#94a3b8',
+    background: '#0b1120',
+    backgroundSecondary: '#0f172a',
+    backgroundTertiary: '#1e293b',
+    backgroundCard: '#111827',
+    backgroundElement: '#1e293b',
+    backgroundSelected: '#334155',
+    border: '#e2e8f0',
+    borderSubtle: '#1e293b',
+    borderGrid: '#334155',
+    primary: '#60a5fa',
+    accent: UnefaColors.goldLight,
   },
 } as const;
 

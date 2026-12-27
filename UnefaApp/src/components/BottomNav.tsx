@@ -1,25 +1,36 @@
 /** Barra pública Inicio/Registro/Portal que navega a landing, registro y login según la pestaña activa. */
 import React from 'react';
 import { View, Text, Pressable, Platform } from 'react-native';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import { Home, FileText, User } from 'lucide-react-native';
 import { UnefaColors } from '@/constants/theme';
 
 interface BottomNavProps {
   activeTab?: 'inicio' | 'registro' | 'portal';
   onPressInicio?: () => void;
+  onPressRegistro?: () => void;
+  onPressPortal?: () => void;
   onOpenQr?: () => void;
 }
 
 export function BottomNav({
-  activeTab = 'inicio',
+  activeTab,
   onPressInicio,
-  onOpenQr,
+  onPressRegistro,
+  onPressPortal,
 }: BottomNavProps) {
   const router = useRouter();
+  const pathname = usePathname();
 
-  const getIconColor = (tab: BottomNavProps['activeTab']) =>
-    activeTab === tab ? UnefaColors.blue : '#475569';
+  const resolvedTab: 'inicio' | 'registro' | 'portal' = React.useMemo(() => {
+    if (activeTab) return activeTab;
+    if (pathname?.includes('registro')) return 'registro';
+    if (pathname?.includes('login') || pathname?.includes('recuperar')) return 'portal';
+    return 'inicio';
+  }, [activeTab, pathname]);
+
+  const getIconColor = (tab: 'inicio' | 'registro' | 'portal') =>
+    resolvedTab === tab ? UnefaColors.blue : '#475569';
 
   return (
     <View
@@ -30,20 +41,20 @@ export function BottomNav({
       <Pressable
         className="flex-1 items-center justify-center py-1 gap-0.5"
         accessibilityRole="tab"
-        accessibilityState={{ selected: activeTab === 'inicio' }}
+        accessibilityState={{ selected: resolvedTab === 'inicio' }}
         accessibilityLabel="Inicio"
         onPress={() => {
           if (onPressInicio) onPressInicio();
-          else router.replace('/landing');
+          else router.replace('/landing' as any);
         }}>
         <Home
           size={20}
           color={getIconColor('inicio')}
-          strokeWidth={activeTab === 'inicio' ? 2.5 : 2}
+          strokeWidth={resolvedTab === 'inicio' ? 2.5 : 2}
         />
         <Text
           className={`text-[11px] ${
-            activeTab === 'inicio'
+            resolvedTab === 'inicio'
               ? 'font-bold text-unefa-blue'
               : 'font-semibold text-slate-500'
           }`}>
@@ -55,17 +66,22 @@ export function BottomNav({
       <Pressable
         className="flex-1 items-center justify-center py-1 gap-0.5"
         accessibilityRole="tab"
-        accessibilityState={{ selected: activeTab === 'registro' }}
+        accessibilityState={{ selected: resolvedTab === 'registro' }}
         accessibilityLabel="Crear cuenta"
-        onPress={() => router.replace('/registro')}>
+        onPress={() => {
+          if (onPressRegistro) onPressRegistro();
+          else if (!pathname?.includes('registro')) {
+            router.replace('/registro' as any);
+          }
+        }}>
         <FileText
           size={20}
           color={getIconColor('registro')}
-          strokeWidth={activeTab === 'registro' ? 2.5 : 2}
+          strokeWidth={resolvedTab === 'registro' ? 2.5 : 2}
         />
         <Text
           className={`text-[11px] ${
-            activeTab === 'registro'
+            resolvedTab === 'registro'
               ? 'font-bold text-unefa-blue'
               : 'font-semibold text-slate-500'
           }`}>
@@ -77,17 +93,20 @@ export function BottomNav({
       <Pressable
         className="flex-1 items-center justify-center py-1 gap-0.5"
         accessibilityRole="tab"
-        accessibilityState={{ selected: activeTab === 'portal' }}
+        accessibilityState={{ selected: resolvedTab === 'portal' }}
         accessibilityLabel="Portal"
-        onPress={() => router.replace('/login')}>
+        onPress={() => {
+          if (onPressPortal) onPressPortal();
+          else router.replace('/login' as any);
+        }}>
         <User
           size={20}
           color={getIconColor('portal')}
-          strokeWidth={activeTab === 'portal' ? 2.5 : 2}
+          strokeWidth={resolvedTab === 'portal' ? 2.5 : 2}
         />
         <Text
           className={`text-[11px] ${
-            activeTab === 'portal'
+            resolvedTab === 'portal'
               ? 'font-bold text-unefa-blue'
               : 'font-semibold text-slate-500'
           }`}>

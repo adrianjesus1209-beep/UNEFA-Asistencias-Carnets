@@ -8,6 +8,8 @@ export type StudentTab = 'inicio' | 'carnet' | 'escanear' | 'asistencia' | 'perf
 
 interface StudentBottomNavProps {
   activeTab?: StudentTab;
+  lastSyncedAt?: string | null;
+  isSyncing?: boolean;
   onPressInicio?: () => void;
   onPressCarnet?: () => void;
   onPressEscanear?: () => void;
@@ -15,8 +17,12 @@ interface StudentBottomNavProps {
   onPressPerfil?: () => void;
 }
 
+
+
 export function StudentBottomNav({
   activeTab = 'inicio',
+  lastSyncedAt,
+  isSyncing = false,
   onPressInicio,
   onPressCarnet,
   onPressEscanear,
@@ -40,123 +46,175 @@ export function StudentBottomNav({
   return (
     <View
       style={[
-        styles.bar,
+        styles.wrapper,
         Platform.OS === 'ios' ? styles.iosPadding : styles.androidPadding,
       ]}>
-      {/* Inicio */}
-      <Pressable
-        style={styles.tab}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: isTabActive('inicio') }}
-        accessibilityLabel="Inicio"
-        onPress={onPressInicio}>
-        <Home size={22} color={iconColor('inicio')} strokeWidth={iconStroke('inicio')} />
-        <Text style={[styles.label, isTabActive('inicio') && styles.labelActive]}>
-          Inicio
-        </Text>
-      </Pressable>
+     
+      <View style={styles.bar}>
+        <Pressable
+          style={[styles.tab, isTabActive('inicio') && styles.tabActive]}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: isTabActive('inicio') }}
+          accessibilityLabel="Inicio"
+          onPress={onPressInicio}>
+          <Home size={22} color={iconColor('inicio')} strokeWidth={iconStroke('inicio')} />
+          <Text style={[styles.label, isTabActive('inicio') && styles.labelActive]}>
+            Inicio
+          </Text>
+          <View style={[styles.indicator, isTabActive('inicio') && styles.indicatorActive]} />
+        </Pressable>
 
-      {/* Mi Carnet */}
-      <Pressable
-        style={styles.tab}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: isTabActive('carnet') }}
-        accessibilityLabel="Mi Carnet digital"
-        onPress={onPressCarnet}>
-        <IdCard size={22} color={iconColor('carnet')} strokeWidth={iconStroke('carnet')} />
-        <Text style={[styles.label, isTabActive('carnet') && styles.labelActive]}>
-          Mi Carnet
-        </Text>
-      </Pressable>
+        <Pressable
+          style={[styles.tab, isTabActive('carnet') && styles.tabActive]}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: isTabActive('carnet') }}
+          accessibilityLabel="Mi Carnet digital"
+          onPress={onPressCarnet}>
+          <IdCard size={22} color={iconColor('carnet')} strokeWidth={iconStroke('carnet')} />
+          <Text style={[styles.label, isTabActive('carnet') && styles.labelActive]}>
+            Mi Carnet
+          </Text>
+          <View style={[styles.indicator, isTabActive('carnet') && styles.indicatorActive]} />
+        </Pressable>
 
-      {/* Asistencia — acción primaria con checklist, fondo dorado */}
-      <Pressable
-        style={styles.tab}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: isTabActive('asistencia') }}
-        accessibilityLabel="Control de asistencia"
-        onPress={handleAsistencia}>
-        <View
-          style={[
-            styles.qrPill,
-            isTabActive('asistencia') && styles.qrPillActive,
-          ]}>
-          <ListChecks
-            size={20}
-            color={isTabActive('asistencia') ? '#ffffff' : UnefaColors.navy}
-            strokeWidth={2.5}
+        <Pressable
+          style={[styles.tab, isTabActive('asistencia') && styles.tabActiveQr]}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: isTabActive('asistencia') }}
+          accessibilityLabel="Control de asistencia"
+          onPress={handleAsistencia}>
+          <View
+            style={[
+              styles.qrPill,
+              isTabActive('asistencia') && styles.qrPillActive,
+            ]}>
+            <ListChecks
+              size={20}
+              color={isTabActive('asistencia') ? '#ffffff' : UnefaColors.navy}
+              strokeWidth={2.5}
+            />
+          </View>
+          <Text
+            style={[
+              styles.label,
+              styles.labelQr,
+              isTabActive('asistencia') && styles.labelQrActive,
+            ]}>
+            Asistencia
+          </Text>
+          <View
+            style={[
+              styles.indicator,
+              styles.indicatorQr,
+              isTabActive('asistencia') && styles.indicatorQrActive,
+            ]}
           />
-        </View>
-        <Text
-          style={[
-            styles.label,
-            styles.labelQr,
-            isTabActive('asistencia') && styles.labelQrActive,
-          ]}>
-          Asistencia
-        </Text>
-      </Pressable>
+        </Pressable>
 
-      {/* Mi Perfil */}
-      <Pressable
-        style={styles.tab}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: isTabActive('perfil') }}
-        accessibilityLabel="Mi Perfil"
-        onPress={onPressPerfil}>
-        <User size={22} color={iconColor('perfil')} strokeWidth={iconStroke('perfil')} />
-        <Text style={[styles.label, isTabActive('perfil') && styles.labelActive]}>
-          Perfil
-        </Text>
-      </Pressable>
+        <Pressable
+          style={[styles.tab, isTabActive('perfil') && styles.tabActive]}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: isTabActive('perfil') }}
+          accessibilityLabel="Mi Perfil"
+          onPress={onPressPerfil}>
+          <User size={22} color={iconColor('perfil')} strokeWidth={iconStroke('perfil')} />
+          <Text style={[styles.label, isTabActive('perfil') && styles.labelActive]}>
+            Perfil
+          </Text>
+          <View style={[styles.indicator, isTabActive('perfil') && styles.indicatorActive]} />
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    height: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
+  wrapper: {
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
     borderTopColor: '#e2e8f0',
-    paddingTop: 6,
+    paddingTop: 5,
     zIndex: 50,
   },
   iosPadding: {
     paddingBottom: 12,
-    height: 76,
   },
   androidPadding: {
     paddingBottom: 6,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    marginBottom: 4,
+    gap: 8,
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(4, 15, 217, 0.08)',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    maxWidth: '75%',
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: UnefaColors.blue,
+  },
+  statusText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: UnefaColors.blue,
+  },
+  syncText: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#64748b',
+  },
+  bar: {
+    height: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingHorizontal: 4,
   },
   tab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
+    borderRadius: 12,
+    paddingVertical: 3,
+  },
+  tabActive: {
+    backgroundColor: 'rgba(4, 15, 217, 0.08)',
+  },
+  tabActiveQr: {
+    backgroundColor: UnefaColors.goldSoft,
   },
   label: {
     fontSize: 10,
     fontWeight: '600',
     color: '#475569',
-    marginTop: 2,
+    marginTop: 1,
   },
   labelActive: {
     color: UnefaColors.blue,
     fontWeight: '800',
   },
-  // QR pill — destacado visualmente como acción primaria
   qrPill: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: UnefaColors.goldSoft,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: -6,
+    marginBottom: -3,
   },
   qrPillActive: {
     backgroundColor: UnefaColors.gold,
@@ -169,4 +227,20 @@ const styles = StyleSheet.create({
     color: UnefaColors.goldDark,
     fontWeight: '800',
   },
-});
+  indicator: {
+    width: 22,
+    height: 3,
+    borderRadius: 999,
+    backgroundColor: 'transparent',
+    marginTop: 1,
+  },
+  indicatorActive: {
+    backgroundColor: UnefaColors.blue,
+  },
+  indicatorQr: {
+    backgroundColor: 'transparent',
+  },
+  indicatorQrActive: {
+    backgroundColor: UnefaColors.goldDark,
+  },
+  });

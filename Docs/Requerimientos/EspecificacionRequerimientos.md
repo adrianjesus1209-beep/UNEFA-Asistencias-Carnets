@@ -137,32 +137,9 @@ El módulo opera mediante el **código QR único y permanente** de cada usuario 
 **4. Inicio de Sesión por Roles:**
 - Procesar inicio de sesión diferenciando el canal de acceso (Estudiante o Personal), derivando los roles activos de `user_role` y solicitando 2FA en caso de rol Director.
 
-**5. Endpoints Principales (`/api/v1`):**
-
-| Método | Endpoint | Estado | Descripción |
-| :--- | :--- | :---: | :--- |
-| **GET** | `/api/v1/health` | Implementado | Verificación de disponibilidad de la API (`ok`, `version: 1.0.0`). |
-| **POST** | `/api/v1/auth/login` | Implementado | Validar credenciales (cédula, correo o usuario), aplicar bloqueo (5 intentos / 15 min) y devolver token Bearer Sanctum (TTL 12h). |
-| **POST** | `/api/v1/auth/logout` | Implementado | Revocar token Bearer actual y registrar `API_LOGOUT` en `audit_log`. |
-| **POST** | `/api/v1/auth/change-password` | Implementado | Actualizar contraseña validando clave actual (`PasswordController@update`). |
-| **GET** | `/api/v1/me` | Implementado | Perfil, carrera y roles activos; incluye datos móviles si el rol es Estudiante. |
-| **GET** | `/api/v1/user` / `/api/v1/ping` | Implementado | Datos del usuario autenticado y verificación de validez del token. |
-| **POST** | `/api/v1/student/carnet-photo` | Implementado | Subida y rotación de fotografía de carnet (`public` disk). |
-| **GET** | `/api/v1/student/attendances` | Implementado | Resumen de asistencias del estudiante autenticado. |
-| **GET** | `/api/v1/student/sections/{sectionId}/attendance` | Implementado | Historial detallado de asistencia por sección. |
-| **GET** | `/api/v1/teacher/courses` | Implementado | Secciones asignadas al docente, estudiantes inscritos y sesiones. |
-| **POST** | `/api/v1/teacher/attendance` | Implementado | Registrar asistencia `QR` o `Manual` en sesión activa o autoabierta. |
-| **GET** | `/api/v1/director/dashboard` | Implementado | Métricas globales, carreras y accesos QR para Director. |
-| **GET** | `/api/v1/director/audit-logs` | Implementado | Consulta paginada y filtrada de `audit_log`. |
-| **POST** | `/api/v1/director/coordinators` | Implementado | Alta de coordinador (`status = Approved`, `qr_token` SHA-256). |
-| **POST** | `/api/v1/director/coordinators/{id}/activate` / `deactivate` | Implementado | Activación o desactivación de coordinador. |
-| **POST** | `/api/v1/director/careers` | Implementado | Creación de carrera y asignación opcional de coordinador. |
-| **POST** | `/api/v1/director/careers/assign-coordinator` | Implementado | Asignar o remover coordinador de una carrera. |
-| **POST** | `/api/v1/auth/verify-2fa` | Pendiente | Verificación de código OTP de 6 dígitos enviado al correo del Director. |
-| **POST** | `/api/v1/auth/register` | Pendiente | Registro vía API móvil (disponible vía web en `POST /registro`). |
-| **PUT** | `/api/v1/users/security-pin` | Pendiente | Actualización de Clave Secundaria Única del Director. |
-| **GET** | `/api/v1/credentials/my-cards` / `/api/v1/student/id-card` | Pendiente | Listado de carnets multi-rol y datos del carnet digital. |
-| **GET** | `/api/v1/reports/attendance-pdf` | Pendiente | Descarga del acta oficial de asistencia del período en formato PDF. |
+**5. Contratos e Interfaces (API REST y Rutas Web):**
+- **API REST (`/api/v1` para `UnefaApp`):** La especificación completa de endpoints, esquemas, validaciones y códigos HTTP se mantiene de forma centralizada en el contrato OpenAPI [contrato-api.yaml](../Backend/contrato-api.yaml).
+- **Rutas Web (`routes/web.php` para el Portal Blade):** Las rutas HTTP del servidor web (vistas Blade y formularios CSRF) se documentan en la Sección 5.1 de [ManualTecnicoSistema.md](../Manuales/Sistema/ManualTecnicoSistema.md).
 ### DEPARTAMENTO DE BASE DE DATOS
 1. Mantener y administrar el esquema relacional normalizado en 3FN estructurado en 22 tablas en las migraciones de Laravel (`database/migrations/`).
 2. Garantizar que `user_account.qr_token` permanezca como identificador único y permanente por usuario, sin tablas auxiliares de QR temporal.

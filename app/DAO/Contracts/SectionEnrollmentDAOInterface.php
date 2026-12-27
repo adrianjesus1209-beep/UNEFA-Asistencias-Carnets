@@ -13,4 +13,10 @@ interface SectionEnrollmentDAOInterface {
     public function rejectEnrollment(int $enrollmentId, string $reason): bool;
     public function globalEnrollmentCount(int $periodId): int;
     public function studentsBySection(int $sectionId): Collection;
+    public function createEnrollment(array $data): SectionEnrollment;
+
+    // --- Coordinator ---
+    public function deleteBySection(int $sectionId): void;
+    public function countEnrolledBySections(array $sectionIds, int $periodId): int;
+    public function inactivateByPeriodAndSections(int $periodId, array $sectionIds): int;
 }

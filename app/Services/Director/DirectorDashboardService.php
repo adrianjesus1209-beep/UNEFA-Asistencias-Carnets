@@ -15,12 +15,17 @@ use App\Models\Section;
 use App\Models\SectionEnrollment;
 use App\Models\Subject;
 use App\Models\UserAccount;
+use App\Support\DirectorMessages;
 use App\Support\Sanitizer;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class DirectorDashboardService
 {
@@ -72,65 +77,148 @@ class DirectorDashboardService
         return false;
     }
 
+    /**
+     * Normaliza los datos del dashboard: deduplica coordinadores y docentes activos.
+     */
+    public function normalizeDashboardData(array $data): array
+    {
+        if (isset($data['coordinadores']) && is_array($data['coordinadores'])) {
+            $seenCoords = [];
+            $data['coordinadores'] = array_values(array_filter(
+                $data['coordinadores'],
+                function ($coord) use (&$seenCoords) {
+                    $id = (int) ($coord['id'] ?? 0);
+                    if ($id <= 0 || isset($seenCoords[$id])) {
+                        return false;
+                    }
+                    $seenCoords[$id] = true;
+                    return true;
+                }
+            ));
+        }
+
+        if (isset($data['carreras']) && is_array($data['carreras'])) {
+            foreach ($data['carreras'] as &$career) {
+                if (isset($career['docentes_activos']) && is_array($career['docentes_activos'])) {
+                    $seenTeachers = [];
+                    $career['docentes_activos'] = array_values(array_filter(
+                        $career['docentes_activos'],
+                        function ($teacher) use (&$seenTeachers) {
+                            $id = (int) ($teacher['id'] ?? 0);
+                            $key = $id > 0
+                                ? "id:{$id}"
+                                : 'name:' . mb_strtolower(trim((string) ($teacher['nombre'] ?? '')));
+                            if ($key === 'name:' || isset($seenTeachers[$key])) {
+                                return false;
+                            }
+                            $seenTeachers[$key] = true;
+                            return true;
+                        }
+                    ));
+                }
+            }
+            unset($career);
+        }
+
+        return $data;
+    }
+
+    /**
+     * Guarda la fotografía del carnet del director y actualiza profile.profile_picture.
+     *
+     * @return array{path: string, url: string}
+     */
+    public function storeCarnetPhoto(
+        int $directorUserId,
+        UploadedFile $photo,
+        int $rotation = 0,
+        string $ipAddress = ''
+    ): array {
+        $account = $this->userDAO->findWithProfile($directorUserId);
+        abort_if($account === null || $account->profile === null, 404, 'Perfil de director no encontrado.');
+
+        $extension = strtolower($photo->getClientOriginalExtension() ?: $photo->extension() ?: 'jpg');
+        if (! in_array($extension, ['jpg', 'jpeg', 'png'], true)) {
+            $extension = 'jpg';
+        }
+
+        $fileName = 'carnet_director_' . $directorUserId . '_' . Str::uuid()->toString() . '.' . $extension;
+        $storedPath = $photo->storeAs('carnets/director_' . $directorUserId, $fileName, 'public');
+
+        if (! is_string($storedPath) || $storedPath === '') {
+            throw new RuntimeException('No se pudo almacenar el archivo de fotografía.');
+        }
+
+        $previousPath = (string) ($account->profile->profile_picture ?? '');
+        if ($previousPath !== '' && ! str_starts_with($previousPath, 'http')) {
+            Storage::disk('public')->delete($previousPath);
+        }
+
+        $account->profile->profile_picture = $storedPath;
+        $account->profile->save();
+
+        $directorName = $this->formatUserDisplayName($account);
+        $this->auditLogDAO->log(
+            $directorUserId,
+            'DIRECTOR_UPDATE_CARNET_PHOTO',
+            "Fotografía de carnet actualizada para {$directorName}"
+                . ($rotation !== 0 ? " (rotación {$rotation}°)" : ''),
+            $ipAddress
+        );
+
+        return [
+            'path' => $storedPath,
+            'url'  => url(Storage::url($storedPath)),
+        ];
+    }
+
     public function getDashboardData(int $userId, array $filters = []): array
     {
         $account = $this->userDAO->findWithProfile($userId);
         $profile = $account?->profile;
 
-        $activePeriod = isset($filters['period_id']) && (int) $filters['period_id'] > 0
-            ? $this->periodDAO->findById((int) $filters['period_id'])
-            : $this->periodDAO->active();
+        $allCareers = Career::query()->orderBy('id')->get();
+        $careersByCoordinatorId = $allCareers
+            ->filter(fn ($c) => ! empty($c->coordinator_id))
+            ->groupBy(fn ($c) => (int) $c->coordinator_id);
 
-        $activePeriod ??= $this->periodDAO->active();
-        $periodId = (int) ($activePeriod?->id ?? 1);
-        $periodName = Sanitizer::clean((string) ($activePeriod?->period_name ?? '')) ?? '';
+        $coordinatorsCatalog = $this->getCoordinatorsCatalog($careersByCoordinatorId);
+        $teachersCatalog = $this->getTeachersCatalog($careersByCoordinatorId);
 
-        $periodStats = $this->periodDAO->statistics($periodId);
-        $attendanceRate = (float) ($periodStats['attendance_rate'] ?? 0.0);
-
-        $coordinatorsCatalog = $this->getCoordinatorsCatalog();
         $coordinatorsMap = [];
         foreach ($coordinatorsCatalog as $coordItem) {
-            $coordinatorsMap[(int) $coordItem['id']] = (string) $coordItem['nombre'];
+            $coordinatorsMap[(int) $coordItem['id']] = $coordItem;
         }
 
-        $careers = $this->careerDAO->allWithStatistics();
-        $careerItems = [];
-        $totalStudents = 0;
-
-        foreach ($careers as $career) {
+        $catalogCareers = [];
+        foreach ($allCareers as $career) {
             $careerId = (int) $career->id;
-            $students = (int) ($career->student_count ?? 0);
-            $sections = (int) ($career->active_section_count ?? 0);
-
-            $stats = $this->careerDAO->statisticsByCareer($careerId);
-            $teachers = (int) ($stats['teachers'] ?? 0);
-
-            $semestres = $this->getCareerSemestersBreakdown($careerId, $periodId);
-
-            $totalStudents += $students;
-
             $coordId = $career->coordinator_id ? (int) $career->coordinator_id : null;
             $coordName = ($coordId !== null && isset($coordinatorsMap[$coordId]))
-                ? $coordinatorsMap[$coordId]
+                ? (string) $coordinatorsMap[$coordId]['nombre']
                 : 'Sin coordinador asignado';
 
-            $careerItems[] = [
-                'id'              => $careerId,
-                'codigo'          => Sanitizer::clean((string) $career->career_code) ?? '',
-                'nombre'          => Sanitizer::clean((string) $career->career_name) ?? '',
-                'coordinador_id'  => $coordId,
-                'coordinador'     => Sanitizer::clean($coordName) ?? 'Sin coordinador asignado',
-                'alumnos'         => $students,
-                'docentes'        => $teachers,
-                'secciones'       => $sections,
-                'porcentaje_base' => min(100, max(0, (int) round($attendanceRate))),
-                'semestres'       => $semestres,
+            $catalogCareers[] = [
+                'id'                 => $careerId,
+                'codigo'             => Sanitizer::clean((string) $career->career_code) ?? '',
+                'nombre'             => Sanitizer::clean((string) $career->career_name) ?? '',
+                'coordinador_id'     => $coordId,
+                'coordinador'        => Sanitizer::clean($coordName) ?? 'Sin coordinador asignado',
+                'coordinador_activo' => $coordId !== null ? (bool) ($coordinatorsMap[$coordId]['is_active'] ?? false) : false,
             ];
         }
 
         $totalStaff = $this->userDAO->countActiveStaff();
-        $activeTeachersCount = UserAccount::query()
+        $totalStudents = UserAccount::query()
+            ->join('user_role', 'user_role.user_id', '=', 'user_account.id')
+            ->join('system_role', 'system_role.id', '=', 'user_role.role_id')
+            ->where('user_account.status', 'Approved')
+            ->where('user_role.is_active', 1)
+            ->where('system_role.role_name', 'Student')
+            ->distinct('user_account.id')
+            ->count('user_account.id');
+
+        $totalTeachers = UserAccount::query()
             ->join('user_role', 'user_role.user_id', '=', 'user_account.id')
             ->join('system_role', 'system_role.id', '=', 'user_role.role_id')
             ->where('user_account.status', 'Approved')
@@ -139,64 +227,181 @@ class DirectorDashboardService
             ->distinct('user_account.id')
             ->count('user_account.id');
 
-        $qrTodayCount = $this->attendanceDAO->countQrAccessesByPeriod($periodId);
+        $activeCoordinatorsCount = count(array_filter(
+            $coordinatorsCatalog,
+            fn ($c) => (bool) ($c['is_active'] ?? false)
+        ));
+
+        $requestedPeriodId = isset($filters['period_id']) && (int) $filters['period_id'] > 0
+            ? (int) $filters['period_id']
+            : null;
+
+        $activePeriod = $requestedPeriodId !== null
+            ? $this->periodDAO->findById($requestedPeriodId)
+            : $this->periodDAO->active();
+
+        $periodIsActive = $activePeriod !== null && (
+            ! isset($activePeriod->is_active) || (bool) $activePeriod->is_active
+        );
+
+        if (! $activePeriod || ! $periodIsActive) {
+            return [
+                'director' => $this->buildDirectorProfileData($account, $profile, $userId),
+                'periodo'  => [
+                    'id'                => null,
+                    'nombre'            => '',
+                    'is_active'         => false,
+                    'secciones_activas' => 0,
+                    'tiene_actividad'   => false,
+                ],
+                'metricas' => [
+                    'matricula_total'         => $totalStudents,
+                    'estudiantes_registrados' => $totalStudents,
+                    'profesores_activos'      => $totalTeachers,
+                    'coordinadores_activos'   => $activeCoordinatorsCount,
+                    'carreras_activas'        => count($catalogCareers),
+                    'personal_activo'         => $totalStaff,
+                    'asistencia_general'      => '0.0%',
+                    'lecturas_qr'             => 0,
+                ],
+                'carreras'          => [],
+                'catalogo_carreras' => $catalogCareers,
+                'coordinadores'     => $coordinatorsCatalog,
+                'profesores'        => $teachersCatalog,
+            ];
+        }
+
+        $periodId = (int) $activePeriod->id;
+        $periodName = Sanitizer::clean((string) ($activePeriod->period_name ?? '')) ?? '';
+
+        $periodStats = $this->periodDAO->statistics($periodId);
+        $attendanceRate = (float) ($periodStats['attendance_rate'] ?? 0.0);
+
+        $periodSections = Section::query()->where('period_id', $periodId)->get();
+        $periodSectionIds = $periodSections->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $hasPeriodActivity = count($periodSectionIds) > 0;
+
+        $hasEnrollmentPeriodColumn = Schema::hasColumn('section_enrollment', 'period_id');
+
+        $periodEnrollments = $hasPeriodActivity
+            ? SectionEnrollment::query()
+                ->whereIn('section_id', $periodSectionIds)
+                ->when($hasEnrollmentPeriodColumn, fn ($q) => $q->where('period_id', $periodId))
+                ->where(function ($q) {
+                    $q->whereNull('status')->orWhereNotIn('status', ['Withdrawn', 'Rejected']);
+                })
+                ->get()
+            : collect();
+
+        $sectionsBySubject = $periodSections->groupBy('subject_id');
+        $enrollmentsBySection = $periodEnrollments->groupBy('section_id');
+
+        $careerIds = $allCareers->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $subjectsByCareer = ! empty($careerIds)
+            ? Subject::query()
+                ->whereIn('career_id', $careerIds)
+                ->orderBy('semester')
+                ->get()
+                ->groupBy('career_id')
+            : collect();
+
+        $careerItems = [];
+
+        foreach ($allCareers as $career) {
+            $careerId = (int) $career->id;
+            $careerSubjects = $subjectsByCareer->get($careerId, collect());
+            $subjectIds = $careerSubjects->pluck('id')->all();
+
+            $careerSections = collect();
+            foreach ($subjectIds as $subjectId) {
+                $careerSections = $careerSections->concat($sectionsBySubject->get($subjectId, collect()));
+            }
+
+            $careerSectionIds = $careerSections->pluck('id')->all();
+            $hasCareerPeriodActivity = count($careerSectionIds) > 0;
+
+            $careerStudentIds = [];
+            $careerTeacherIds = [];
+            foreach ($careerSections as $section) {
+                if (! empty($section->teacher_id)) {
+                    $careerTeacherIds[(int) $section->teacher_id] = true;
+                }
+                foreach ($enrollmentsBySection->get($section->id, collect()) as $enrollment) {
+                    if (! empty($enrollment->student_id)) {
+                        $careerStudentIds[(int) $enrollment->student_id] = true;
+                    }
+                }
+            }
+
+            $semestres = $hasCareerPeriodActivity
+                ? $this->buildSemestersBreakdownFromCollections(
+                    $careerSubjects,
+                    $sectionsBySubject,
+                    $enrollmentsBySection
+                )
+                : [];
+
+            $coordId = $career->coordinator_id ? (int) $career->coordinator_id : null;
+            $coordName = ($coordId !== null && isset($coordinatorsMap[$coordId]))
+                ? (string) $coordinatorsMap[$coordId]['nombre']
+                : 'Sin coordinador asignado';
+
+            $careerItems[] = [
+                'id'                 => $careerId,
+                'codigo'             => Sanitizer::clean((string) $career->career_code) ?? '',
+                'nombre'             => Sanitizer::clean((string) $career->career_name) ?? '',
+                'coordinador_id'     => $coordId,
+                'coordinador'        => Sanitizer::clean($coordName) ?? 'Sin coordinador asignado',
+                'coordinador_activo' => $coordId !== null ? (bool) ($coordinatorsMap[$coordId]['is_active'] ?? false) : false,
+                'is_active_period'   => $hasCareerPeriodActivity,
+                'alumnos'            => count($careerStudentIds),
+                'docentes'           => count($careerTeacherIds),
+                'secciones'          => count($careerSectionIds),
+                'porcentaje_base'    => $hasCareerPeriodActivity ? min(100, max(0, (int) round($attendanceRate))) : 0,
+                'semestres'          => $semestres,
+            ];
+        }
+
+        $qrTodayCount = $hasPeriodActivity
+            ? $this->attendanceDAO->countQrAccessesByPeriod($periodId)
+            : 0;
 
         return [
             'director' => $this->buildDirectorProfileData($account, $profile, $userId),
             'periodo'  => [
-                'id'     => $periodId,
-                'nombre' => $periodName,
+                'id'                => $periodId,
+                'nombre'            => $periodName,
+                'is_active'         => true,
+                'secciones_activas' => count($periodSectionIds),
+                'tiene_actividad'   => $hasPeriodActivity,
             ],
             'metricas' => [
                 'matricula_total'         => $totalStudents,
                 'estudiantes_registrados' => $totalStudents,
-                'profesores_activos'      => $activeTeachersCount,
+                'profesores_activos'      => $totalTeachers,
+                'coordinadores_activos'   => $activeCoordinatorsCount,
+                'carreras_activas'        => count($catalogCareers),
                 'personal_activo'         => $totalStaff,
-                'asistencia_general'      => number_format($attendanceRate, 1, '.', '') . '%',
+                'asistencia_general'      => $hasPeriodActivity
+                    ? number_format($attendanceRate, 1, '.', '') . '%'
+                    : '0.0%',
                 'lecturas_qr'             => $qrTodayCount,
             ],
-            'carreras'      => $careerItems,
-            'coordinadores' => $coordinatorsCatalog,
+            'carreras'          => $careerItems,
+            'catalogo_carreras' => $catalogCareers,
+            'coordinadores'     => $coordinatorsCatalog,
+            'profesores'        => $teachersCatalog,
         ];
     }
 
-    private function getCareerSemestersBreakdown(int $careerId, int $periodId): array
-    {
-        $subjects = Subject::query()
-            ->where('career_id', $careerId)
-            ->orderBy('semester')
-            ->get();
-
+    private function buildSemestersBreakdownFromCollections(
+        $subjects,
+        $sectionsBySubject,
+        $enrollmentsBySection
+    ): array {
         if ($subjects->isEmpty()) {
             return [];
         }
-
-        $subjectIds = $subjects->pluck('id')->all();
-
-        $sections = Section::query()
-            ->whereIn('subject_id', $subjectIds)
-            ->when($periodId > 0, fn ($q) => $q->where('period_id', $periodId))
-            ->get();
-
-        if ($sections->isEmpty()) {
-            $sections = Section::query()
-                ->whereIn('subject_id', $subjectIds)
-                ->get();
-        }
-
-        if ($sections->isEmpty()) {
-            return [];
-        }
-
-        $sectionIds = $sections->pluck('id')->all();
-
-        $enrollmentsBySection = SectionEnrollment::query()
-            ->whereIn('section_id', $sectionIds)
-            ->where(function ($q) {
-                $q->whereNull('status')->orWhereNotIn('status', ['Withdrawn', 'Rejected']);
-            })
-            ->get()
-            ->groupBy('section_id');
 
         $grouped = [];
 
@@ -211,7 +416,7 @@ class DirectorDashboardService
                 ];
             }
 
-            $subjectSections = $sections->where('subject_id', $subject->id);
+            $subjectSections = $sectionsBySubject->get($subject->id, collect());
             $grouped[$sem]['sections'] += $subjectSections->count();
 
             foreach ($subjectSections as $section) {
@@ -261,22 +466,28 @@ class DirectorDashboardService
         $careerId = ! empty($data['career_id']) ? (int) $data['career_id'] : null;
 
         if ($idNumber === '' || $firstName === '' || $lastName === '' || $email === '' || $password === '') {
-            return ['ok' => false, 'message' => 'Todos los campos obligatorios deben estar completos.'];
+            return ['ok' => false, 'message' => DirectorMessages::ERR_FIELDS_REQUIRED];
         }
 
         if ($this->userDAO->findByEmail($email) !== null) {
-            return ['ok' => false, 'message' => 'Ya existe un usuario registrado con ese correo electrónico.'];
+            return ['ok' => false, 'message' => DirectorMessages::ERR_EMAIL_TAKEN];
         }
 
         if ($this->userDAO->findByIdNumber($idType, $idNumber) !== null) {
-            return ['ok' => false, 'message' => 'Ya existe un perfil registrado con ese número de cédula.'];
+            return ['ok' => false, 'message' => DirectorMessages::ERR_ID_NUMBER_TAKEN];
         }
 
         $career = null;
         if ($careerId !== null) {
             $career = $this->careerDAO->findById($careerId);
             if ($career === null) {
-                return ['ok' => false, 'message' => 'La carrera seleccionada para asignar no existe.'];
+                return ['ok' => false, 'message' => DirectorMessages::ERR_CAREER_ASSIGN_NOT_FOUND];
+            }
+            if (! empty($career->coordinator_id)) {
+                return [
+                    'ok'      => false,
+                    'message' => sprintf(DirectorMessages::ERR_CAREER_ALREADY_HAS_COORD, $career->career_name),
+                ];
             }
         }
 
@@ -284,7 +495,7 @@ class DirectorDashboardService
             ?? $this->roleDAO->findRoleIdByName('Coordinator');
 
         if ($roleId === null) {
-            return ['ok' => false, 'message' => 'No se encontró el rol de Coordinador Académico en el sistema.'];
+            return ['ok' => false, 'message' => DirectorMessages::ERR_ROLE_NOT_FOUND];
         }
 
         try {
@@ -348,7 +559,8 @@ class DirectorDashboardService
                 $this->auditLogDAO->log(
                     $directorUserId,
                     'DIRECTOR_REGISTER_COORDINATOR',
-                    "Coordinador {$coordLabel} registrado" . ($careerLabel !== '' ? " y asignado a {$careerLabel}" : ''),
+                    "Coordinador {$coordLabel} registrado"
+                        . ($careerLabel !== '' ? " y asignado a {$careerLabel}" : ''),
                     $ipAddress
                 );
 
@@ -357,7 +569,7 @@ class DirectorDashboardService
 
             return [
                 'ok'             => true,
-                'message'        => 'Coordinador registrado correctamente.',
+                'message'        => DirectorMessages::COORDINATOR_REGISTERED,
                 'coordinator_id' => $coordinatorId,
             ];
         } catch (\Throwable $e) {
@@ -368,15 +580,128 @@ class DirectorDashboardService
         }
     }
 
+    /**
+     * Asigna el rol de Coordinador Académico a un profesor existente (conservando su rol docente)
+     * y lo vincula a una carrera garantizando que cada carrera solo tenga un coordinador.
+     */
+    public function assignTeacherAsCoordinator(
+        int $directorUserId,
+        int $teacherId,
+        int $careerId,
+        string $ipAddress
+    ): array {
+        $teacherAccount = $this->userDAO->findWithProfile($teacherId);
+        if (! $teacherAccount || ! $teacherAccount->isActive()) {
+            return ['ok' => false, 'message' => DirectorMessages::ERR_TEACHER_NOT_ACTIVE];
+        }
+
+        $career = $this->careerDAO->findById($careerId);
+        if (! $career) {
+            return ['ok' => false, 'message' => DirectorMessages::ERR_CAREER_NOT_FOUND];
+        }
+
+        $teacherRoleId = $this->roleDAO->findRoleIdByName('Teacher');
+        $hasTeacherRole = $teacherRoleId !== null && DB::table('user_role')
+            ->where('user_id', $teacherId)
+            ->where('role_id', $teacherRoleId)
+            ->where('is_active', 1)
+            ->exists();
+
+        if (! $hasTeacherRole) {
+            return ['ok' => false, 'message' => DirectorMessages::ERR_TEACHER_NO_TEACHER_ROLE];
+        }
+
+        $currentCoordId = $career->coordinator_id ? (int) $career->coordinator_id : null;
+        if ($currentCoordId !== null && $currentCoordId !== $teacherId) {
+            $currentCoordName = $this->formatUserDisplayName($this->userDAO->findWithProfile($currentCoordId));
+            return [
+                'ok'      => false,
+                'message' => sprintf(
+                    DirectorMessages::ERR_CAREER_ALREADY_HAS_COORD_NAME,
+                    $career->career_name,
+                    $currentCoordName
+                ),
+            ];
+        }
+
+        if ($currentCoordId === $teacherId) {
+            return [
+                'ok'      => false,
+                'message' => sprintf(DirectorMessages::ERR_TEACHER_ALREADY_COORD, $career->career_name),
+            ];
+        }
+
+        $coordRoleId = $this->roleDAO->findRoleIdByName('Academic Coordinator')
+            ?? $this->roleDAO->findRoleIdByName('Coordinator');
+
+        if ($coordRoleId === null) {
+            return ['ok' => false, 'message' => DirectorMessages::ERR_ROLE_NOT_FOUND];
+        }
+
+        $teacherName = $this->formatUserDisplayName($teacherAccount);
+
+        try {
+            DB::transaction(function () use ($teacherAccount, $teacherId, $careerId, $coordRoleId): void {
+                $existsPivot = DB::table('user_role')
+                    ->where('user_id', $teacherId)
+                    ->where('role_id', $coordRoleId)
+                    ->exists();
+
+                if ($existsPivot) {
+                    DB::table('user_role')
+                        ->where('user_id', $teacherId)
+                        ->where('role_id', $coordRoleId)
+                        ->update(['is_active' => 1]);
+                } else {
+                    DB::table('user_role')->insert([
+                        'user_id'              => $teacherId,
+                        'role_id'              => $coordRoleId,
+                        'is_active'            => 1,
+                        'credential_number'    => 'COORD-' . str_pad((string) $teacherId, 4, '0', STR_PAD_LEFT),
+                        'credential_issued_at' => now(),
+                    ]);
+                }
+
+                $this->careerDAO->assignCoordinator($careerId, $teacherId);
+
+                if ($teacherAccount->profile) {
+                    $teacherAccount->profile->career_id = $careerId;
+                    $teacherAccount->profile->save();
+                }
+            });
+
+            $this->auditLogDAO->log(
+                $directorUserId,
+                'DIRECTOR_ASSIGN_TEACHER_COORDINATOR',
+                "Profesor {$teacherName} asignado como coordinador de {$career->career_name} (mantiene rol docente)",
+                $ipAddress
+            );
+
+            return [
+                'ok'      => true,
+                'message' => sprintf(
+                    DirectorMessages::TEACHER_ASSIGNED_COORDINATOR,
+                    $teacherName,
+                    $career->career_name
+                ),
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'ok'      => false,
+                'message' => 'No se pudo asignar la coordinación al profesor: ' . $e->getMessage(),
+            ];
+        }
+    }
+
     public function deactivateCoordinator(int $directorUserId, int $coordinatorId, string $ipAddress): array
     {
         $account = $this->userDAO->findWithProfile($coordinatorId);
         if (! $account) {
-            return ['ok' => false, 'message' => 'El coordinador indicado no existe.'];
+            return ['ok' => false, 'message' => DirectorMessages::ERR_COORDINATOR_NOT_FOUND];
         }
 
         if ($coordinatorId === $directorUserId) {
-            return ['ok' => false, 'message' => 'No puedes desactivar tu propia cuenta desde este panel.'];
+            return ['ok' => false, 'message' => DirectorMessages::ERR_CANNOT_DEACTIVATE_SELF];
         }
 
         $roleId = $this->roleDAO->findRoleIdByName('Academic Coordinator')
@@ -420,7 +745,7 @@ class DirectorDashboardService
                 $ipAddress
             );
 
-            return ['ok' => true, 'message' => 'Coordinador desactivado correctamente.'];
+            return ['ok' => true, 'message' => DirectorMessages::COORDINATOR_DEACTIVATED];
         } catch (\Throwable $e) {
             return [
                 'ok'      => false,
@@ -433,14 +758,14 @@ class DirectorDashboardService
     {
         $account = $this->userDAO->findWithProfile($coordinatorId);
         if (! $account) {
-            return ['ok' => false, 'message' => 'El coordinador indicado no existe.'];
+            return ['ok' => false, 'message' => DirectorMessages::ERR_COORDINATOR_NOT_FOUND];
         }
 
         $roleId = $this->roleDAO->findRoleIdByName('Academic Coordinator')
             ?? $this->roleDAO->findRoleIdByName('Coordinator');
 
         if ($roleId === null) {
-            return ['ok' => false, 'message' => 'No se encontró el rol de Coordinador Académico en el sistema.'];
+            return ['ok' => false, 'message' => DirectorMessages::ERR_ROLE_NOT_FOUND];
         }
 
         $coordName = $this->formatUserDisplayName($account);
@@ -478,7 +803,7 @@ class DirectorDashboardService
                 $ipAddress
             );
 
-            return ['ok' => true, 'message' => 'Coordinador activado correctamente.'];
+            return ['ok' => true, 'message' => DirectorMessages::COORDINATOR_ACTIVATED];
         } catch (\Throwable $e) {
             return [
                 'ok'      => false,
@@ -487,11 +812,15 @@ class DirectorDashboardService
         }
     }
 
-    public function assignCoordinator(int $directorUserId, int $careerId, ?int $coordinatorId, string $ipAddress): array
-    {
+    public function assignCoordinator(
+        int $directorUserId,
+        int $careerId,
+        ?int $coordinatorId,
+        string $ipAddress
+    ): array {
         $career = $this->careerDAO->findById($careerId);
         if (! $career) {
-            return ['ok' => false, 'message' => 'La carrera indicada no existe.'];
+            return ['ok' => false, 'message' => DirectorMessages::ERR_CAREER_NOT_FOUND];
         }
 
         $careerName = (string) $career->career_name;
@@ -523,7 +852,7 @@ class DirectorDashboardService
                     $ipAddress
                 );
 
-                return ['ok' => true, 'message' => 'Coordinador eliminado de la carrera correctamente.'];
+                return ['ok' => true, 'message' => DirectorMessages::COORDINATOR_REMOVED_FROM_CAREER];
             } catch (\Throwable $e) {
                 return [
                     'ok'      => false,
@@ -534,15 +863,15 @@ class DirectorDashboardService
 
         $coordinatorAccount = $this->userDAO->findWithProfile($coordinatorId);
         if (! $coordinatorAccount || ! $coordinatorAccount->isActive()) {
-            return ['ok' => false, 'message' => 'La cuenta del coordinador no está activa o aprobada.'];
+            return ['ok' => false, 'message' => DirectorMessages::ERR_COORDINATOR_INACTIVE];
         }
 
         if (! $this->userDAO->isActiveCoordinator($coordinatorId)) {
-            return ['ok' => false, 'message' => 'El usuario seleccionado no tiene el rol de Coordinador Académico activo.'];
+            return ['ok' => false, 'message' => DirectorMessages::ERR_USER_NOT_COORDINATOR];
         }
 
         if (! $this->careerDAO->assignCoordinator($careerId, $coordinatorId)) {
-            return ['ok' => false, 'message' => 'No fue posible actualizar el coordinador de la carrera.'];
+            return ['ok' => false, 'message' => DirectorMessages::ERR_ASSIGN_COORDINATOR_FAILED];
         }
 
         $coordName = $this->formatUserDisplayName($coordinatorAccount);
@@ -554,7 +883,7 @@ class DirectorDashboardService
             $ipAddress
         );
 
-        return ['ok' => true, 'message' => 'Coordinador asignado correctamente a la carrera.'];
+        return ['ok' => true, 'message' => DirectorMessages::COORDINATOR_ASSIGNED];
     }
 
     public function registerCareer(int $directorUserId, array $data, string $ipAddress): array
@@ -564,17 +893,17 @@ class DirectorDashboardService
         $coordinatorId = ! empty($data['coordinator_id']) ? (int) $data['coordinator_id'] : null;
 
         if ($code === '' || $name === '') {
-            return ['ok' => false, 'message' => 'El código y el nombre de la carrera son obligatorios.'];
+            return ['ok' => false, 'message' => DirectorMessages::ERR_CAREER_FIELDS_REQUIRED];
         }
 
         if ($this->careerDAO->findByCode($code) !== null) {
-            return ['ok' => false, 'message' => 'Ya existe una carrera con ese código.'];
+            return ['ok' => false, 'message' => DirectorMessages::ERR_CAREER_CODE_TAKEN];
         }
 
         $coordName = null;
         if ($coordinatorId !== null) {
             if (! $this->userDAO->isActiveCoordinator($coordinatorId)) {
-                return ['ok' => false, 'message' => 'El coordinador seleccionado no está activo.'];
+                return ['ok' => false, 'message' => DirectorMessages::ERR_CAREER_COORD_NOT_ACTIVE];
             }
             $coordName = $this->formatUserDisplayName($this->userDAO->findWithProfile($coordinatorId));
         }
@@ -589,13 +918,14 @@ class DirectorDashboardService
             $this->auditLogDAO->log(
                 $directorUserId,
                 'DIRECTOR_REGISTER_CAREER',
-                "Carrera {$name} ({$code}) registrada" . ($coordName ? " con coordinador {$coordName}" : ''),
+                "Carrera {$name} ({$code}) registrada"
+                    . ($coordName ? " con coordinador {$coordName}" : ''),
                 $ipAddress
             );
 
             return [
                 'ok'      => true,
-                'message' => 'Carrera registrada correctamente.',
+                'message' => DirectorMessages::CAREER_REGISTERED,
                 'career'  => [
                     'id'             => (int) $career->id,
                     'codigo'         => (string) $career->career_code,
@@ -633,7 +963,7 @@ class DirectorDashboardService
         return $cedula !== '' ? "{$base} ({$cedula})" : $base;
     }
 
-    private function getCoordinatorsCatalog(): array
+    private function getCoordinatorsCatalog($careersByCoordinatorId = null): array
     {
         $roleIds = DB::table('system_role')
             ->whereIn('role_name', ['Academic Coordinator', 'Coordinator'])
@@ -665,6 +995,7 @@ class DirectorDashboardService
 
         $list = [];
         foreach ($rows as $row) {
+            $coordId = (int) $row->id;
             $fullName = trim((string) (($row->first_name ?? '') . ' ' . ($row->last_name ?? '')));
             $baseLabel = $fullName !== '' ? $fullName : (string) $row->username;
             $cedula = preg_replace('/\D+/', '', (string) ($row->id_number ?? ''));
@@ -672,10 +1003,81 @@ class DirectorDashboardService
             $label = $cedula !== '' ? "{$baseLabel} ({$prefix}-{$cedula})" : $baseLabel;
             $isActive = ((string) $row->status === 'Approved') && ((int) $row->role_active === 1);
 
+            $assignedCareers = $careersByCoordinatorId?->get($coordId, collect()) ?? collect();
+            $careerNames = $assignedCareers->map(fn ($c) => (string) $c->career_name)->values()->all();
+            $firstCareerId = $assignedCareers->first()?->id ? (int) $assignedCareers->first()->id : null;
+
             $list[] = [
-                'id'        => (int) $row->id,
+                'id'        => $coordId,
                 'nombre'    => Sanitizer::clean($label) ?? '',
                 'is_active' => $isActive,
+                'career_id' => $firstCareerId,
+                'carreras'  => $careerNames,
+            ];
+        }
+
+        return $list;
+    }
+
+    private function getTeachersCatalog($careersByCoordinatorId = null): array
+    {
+        $teacherRoleId = DB::table('system_role')
+            ->where('role_name', 'Teacher')
+            ->value('id');
+
+        if (! $teacherRoleId) {
+            return [];
+        }
+
+        $rows = DB::table('user_account as ua')
+            ->join('user_role as ur', 'ur.user_id', '=', 'ua.id')
+            ->leftJoin('profile as p', 'p.id', '=', 'ua.profile_id')
+            ->where('ur.role_id', $teacherRoleId)
+            ->where('ur.is_active', 1)
+            ->where('ua.status', 'Approved')
+            ->select([
+                'ua.id',
+                'ua.username',
+                'ua.email',
+                'p.first_name',
+                'p.last_name',
+                'p.id_type',
+                'p.id_number',
+            ])
+            ->orderBy('p.first_name')
+            ->orderBy('p.last_name')
+            ->get()
+            ->unique('id');
+
+        $list = [];
+        foreach ($rows as $row) {
+            $teacherId = (int) $row->id;
+            $fullName = trim((string) (($row->first_name ?? '') . ' ' . ($row->last_name ?? '')));
+            $baseLabel = $fullName !== '' ? $fullName : (string) $row->username;
+            $cedula = preg_replace('/\D+/', '', (string) ($row->id_number ?? ''));
+            $prefix = (string) ($row->id_type ?: 'V');
+            $cedulaLabel = $cedula !== '' ? "{$prefix}-{$cedula}" : '';
+
+            $activeRoles = DB::table('user_role as ur2')
+                ->join('system_role as sr2', 'sr2.id', '=', 'ur2.role_id')
+                ->where('ur2.user_id', $teacherId)
+                ->where('ur2.is_active', 1)
+                ->pluck('sr2.role_name')
+                ->values()
+                ->all();
+
+            $assignedCareers = $careersByCoordinatorId?->get($teacherId, collect()) ?? collect();
+            $careerNames = $assignedCareers->map(fn ($c) => (string) $c->career_name)->values()->all();
+
+            $list[] = [
+                'id'             => $teacherId,
+                'nombre'         => Sanitizer::clean($baseLabel) ?? '',
+                'cedula'         => Sanitizer::clean($cedulaLabel) ?? '',
+                'email'          => Sanitizer::clean((string) ($row->email ?? '')) ?? '',
+                'roles'          => $activeRoles,
+                'is_coordinator' => in_array('Academic Coordinator', $activeRoles, true)
+                    || in_array('Coordinator', $activeRoles, true),
+                'carreras'       => $careerNames,
             ];
         }
 
@@ -705,13 +1107,26 @@ class DirectorDashboardService
 
         $idType = Sanitizer::clean((string) ($profile?->id_type ?? 'V')) ?: 'V';
         $idNumber = preg_replace('/\D+/', '', (string) ($profile?->id_number ?? '0'));
+        $rawPhoto = trim((string) ($profile?->profile_picture ?? ''));
+        $photoUrl = null;
+        if ($rawPhoto !== '') {
+            $photoUrl = str_starts_with($rawPhoto, 'http')
+                ? $rawPhoto
+                : url(Storage::url(ltrim($rawPhoto, '/')));
+        }
 
         return [
-            'nombre'       => Sanitizer::clean($fullName) ?? 'Director UNEFA',
-            'cedula'       => $idType . '-' . $idNumber,
-            'departamento' => Sanitizer::clean((string) ($profile?->job_title ?? 'Dirección General de Núcleo')) ?? 'Dirección General de Núcleo',
-            'subtitulo'    => 'Comando y Gestión Académica Institucional',
-            'matricula'    => Sanitizer::clean((string) ($directorRole?->credential_number ?? ('DIR-' . $userId))) ?? ('DIR-' . $userId),
+            'nombre'          => Sanitizer::clean($fullName) ?? 'Director UNEFA',
+            'cedula'          => $idType . '-' . $idNumber,
+            'departamento'    => Sanitizer::clean((string) ($profile?->job_title ?? 'Dirección General de Núcleo'))
+                ?? 'Dirección General de Núcleo',
+            'subtitulo'       => 'Comando y Gestión Académica Institucional',
+            'matricula'       => Sanitizer::clean((string) ($directorRole?->credential_number ?? ('DIR-' . $userId)))
+                ?? ('DIR-' . $userId),
+            'qr_token'        => Sanitizer::clean((string) ($account?->qr_token ?? '')) ?? '',
+            'foto'            => Sanitizer::clean($rawPhoto) ?? '',
+            'profile_picture' => Sanitizer::clean($rawPhoto) ?? '',
+            'photo_url'       => $photoUrl,
         ];
     }
 }

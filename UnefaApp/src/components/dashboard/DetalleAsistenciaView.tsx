@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, ActivityIndicator, Pressable } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import {
   ArrowLeft,
   Calendar,
@@ -12,6 +12,8 @@ import {
 import { UnefaColors } from '@/constants/theme';
 import { apiRequest } from '@/services/api';
 import { getToken } from '@/services/tokenStorage';
+import { MotiSkeleton } from './MotiSkeleton';
+import { CardSkeleton, ListSkeleton } from './SystemSkeletons';
 
 interface AttendanceRecord {
   id: number;
@@ -28,6 +30,21 @@ interface Props {
   refreshTrigger?: number;
 }
 
+function RecordCardSkeleton() {
+  return (
+    <View className="flex-row items-center p-3.5 rounded-2xl border border-slate-200 bg-slate-50">
+      <View className="mr-3">
+        <MotiSkeleton width={28} height={28} radius={999} />
+      </View>
+      <View className="flex-1 gap-1.5">
+        <MotiSkeleton width={135} height={14} radius={6} />
+        <MotiSkeleton width={95} height={11} radius={6} />
+      </View>
+      <MotiSkeleton width={64} height={22} radius={8} />
+    </View>
+  );
+}
+
 export function DetalleAsistenciaView({
   sectionId,
   subjectName,
@@ -36,11 +53,16 @@ export function DetalleAsistenciaView({
 }: Props) {
   const [history, setHistory] = useState<AttendanceRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState('');
 
   const loadHistory = useCallback(
     async (silent = false) => {
-      if (!silent) setIsLoading(true);
+      if (!silent) {
+        setIsLoading(true);
+      } else {
+        setIsRefreshing(true);
+      }
       try {
         const token = await getToken();
         const response = await apiRequest<{ history: AttendanceRecord[] }>(
@@ -52,7 +74,11 @@ export function DetalleAsistenciaView({
       } catch (err: any) {
         setError(err?.message || 'No se pudo cargar el historial.');
       } finally {
-        if (!silent) setIsLoading(false);
+        if (!silent) {
+          setIsLoading(false);
+        } else {
+          setIsRefreshing(false);
+        }
       }
     },
     [sectionId],
@@ -113,6 +139,20 @@ export function DetalleAsistenciaView({
     }
   };
 
+  if (isLoading) {
+    return (
+      <View className="gap-4">
+        <CardSkeleton lines={2} />
+        <View className="bg-white rounded-[18px] p-4 border border-slate-200 gap-3">
+          <RecordCardSkeleton />
+          <RecordCardSkeleton />
+          <RecordCardSkeleton />
+          <ListSkeleton rows={2} />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View className="bg-white rounded-[18px] border border-slate-200 overflow-hidden">
       <View className="flex-row items-center justify-between p-4 border-b border-slate-200">
@@ -138,8 +178,12 @@ export function DetalleAsistenciaView({
       </View>
 
       <View className="p-4">
-        {isLoading ? (
-          <ActivityIndicator size="large" color={UnefaColors.blue} className="my-8" />
+        {isRefreshing ? (
+          <View className="gap-3">
+            <RecordCardSkeleton />
+            <RecordCardSkeleton />
+            <RecordCardSkeleton />
+          </View>
         ) : error ? (
           <Text className="text-center text-red-500 my-8">{error}</Text>
         ) : history.length === 0 ? (

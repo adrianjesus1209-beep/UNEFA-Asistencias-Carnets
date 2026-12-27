@@ -1,0 +1,5 @@
+kind: wasmer.io/App.v0
+name: UNEFA-Asistencias-Carnets
+owner: cobogabriel59
+package: .
+app_id: da_K6AIot5UkLqP

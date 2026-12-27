@@ -5,7 +5,12 @@ const ATTENDANCE_LOCKS_KEY = 'unefa_attendance_locks_v1';
 const LOCK_DURATION_MS = 24 * 60 * 60 * 1000;
 
 export interface AttendanceHistoryEntry {
+  id?: number | null;
   session_id: number;
+  student_id?: number | null;
+  attendance_date?: string | null;
+  day_of_week?: string | null;
+  registered_by_id?: number | null;
   week_number?: number | null;
   session_date: string;
   session_status?: string | null;
@@ -101,6 +106,84 @@ export interface MarkAttendanceResponse {
   message: string;
 }
 
+export interface ScanProfessorQrPayload {
+  qrCode: string;
+  sectionId?: number | null;
+  status?: 'Present' | 'Absent' | 'Late' | 'Excused';
+  observation?: string;
+  registrationMethod?: 'QR' | 'Manual';
+}
+
+export interface ScanProfessorQrResponse {
+  ok?: boolean;
+  session_id?: number | null;
+  message: string;
+  status: string;
+  teacher?: {
+    id: number;
+    first_name?: string | null;
+    last_name?: string | null;
+    id_number?: string | null;
+  };
+  attendance?: {
+    id?: number;
+    career_id?: number | null;
+    period_id?: number | null;
+    section_id: number | null;
+    session_id: number | null;
+    teacher_id: number;
+    attendance_date?: string | null;
+    day_of_week?: string | null;
+    attendance_status: string;
+    registration_method: string;
+    observation?: string | null;
+    recorded_at: string;
+    section_name?: string | null;
+    classroom?: string | null;
+    subject_code?: string | null;
+    subject_name?: string | null;
+    period_name?: string | null;
+  };
+}
+
+export interface CoordinatorTeacherAttendanceRecord {
+  id: number;
+  career_id?: number | null;
+  period_id?: number | null;
+  section_id?: number | null;
+  session_id?: number | null;
+  teacher_id: number;
+  attendance_date?: string | null;
+  day_of_week?: string | null;
+  attendance_status: string;
+  registration_method?: string | null;
+  observation?: string | null;
+  recorded_at?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  id_number?: string | null;
+  section_name?: string | null;
+  classroom?: string | null;
+  subject_code?: string | null;
+  subject_name?: string | null;
+  period_name?: string | null;
+}
+
+// ── NUEVO: tipos para cerrar sesión de clase ───────────────────
+export interface CloseClassSessionResponse {
+  ok: boolean;
+  session_id: number;
+  section_id: number;
+  session_date: string;
+  status: 'Closed' | string;
+  message?: string;
+}
+// ────────────────────────────────────────────────────────────────
+
+function isPositiveFiniteId(value?: number | null): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
 export async function getTeacherCoursesWithMeta(): Promise<TeacherCoursesResponse> {
   return apiRequest<TeacherCoursesResponse>('/api/v1/teacher/courses', {
     method: 'GET',
@@ -128,7 +211,10 @@ export async function getStudentAttendances(): Promise<StudentAttendancesRespons
       },
       enrollments: Array.isArray(data?.enrollments) ? data.enrollments : [],
     };
-  } catch {
+  } catch (error) {
+    if (typeof __DEV__ !== 'undefined' && __DEV__) {
+      console.warn('[attendance] getStudentAttendances fallo:', error);
+    }
     return {
       summary: {
         global_percentage: 0,
@@ -202,6 +288,55 @@ export async function markStudentAttendanceQr(params: {
   });
 }
 
+export async function scanProfessorQrAttendance(
+  payload: ScanProfessorQrPayload,
+): Promise<ScanProfessorQrResponse> {
+  return apiRequest<ScanProfessorQrResponse>('/api/v1/coordinator/scan-professor-qr', {
+    method: 'POST',
+    body: JSON.stringify({
+      qr_code: payload.qrCode,
+      section_id: isPositiveFiniteId(payload.sectionId) ? payload.sectionId : null,
+      status: payload.status ?? 'Present',
+      observation: payload.observation ?? null,
+      registration_method: payload.registrationMethod ?? 'QR',
+    }),
+  });
+}
+
+export async function getCoordinatorTeacherAttendances(filters?: {
+  teacherId?: number;
+  periodId?: number;
+  date?: string;
+  careerId?: number;
+}): Promise<CoordinatorTeacherAttendanceRecord[]> {
+  const params = new URLSearchParams();
+  if (isPositiveFiniteId(filters?.teacherId)) {
+    params.set('teacher_id', String(filters.teacherId));
+  }
+  if (isPositiveFiniteId(filters?.periodId)) {
+    params.set('period_id', String(filters.periodId));
+  }
+  if (filters?.date) {
+    params.set('date', filters.date);
+  }
+  if (isPositiveFiniteId(filters?.careerId)) {
+    params.set('career_id', String(filters.careerId));
+  }
+
+  const query = params.toString();
+  const path = query
+    ? `/api/v1/coordinator/teacher-attendances?${query}`
+    : '/api/v1/coordinator/teacher-attendances';
+
+  const res = await apiRequest<
+    | { ok?: boolean; data?: CoordinatorTeacherAttendanceRecord[] }
+    | CoordinatorTeacherAttendanceRecord[]
+  >(path, { method: 'GET' });
+
+  if (Array.isArray(res)) return res;
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
 function lockKey(sectionId: number, studentId: number): string {
   return `${sectionId}:${studentId}`;
 }
@@ -215,11 +350,24 @@ export async function getAttendanceLocks(): Promise<Record<string, number>> {
 
     const now = Date.now();
     const cleaned: Record<string, number> = {};
+    let hadExpired = false;
+
     for (const [k, exp] of Object.entries(parsed)) {
-      if (typeof exp === 'number' && exp > now) {
+      if (typeof exp === 'number' && Number.isFinite(exp) && exp > now) {
         cleaned[k] = exp;
+      } else {
+        hadExpired = true;
       }
     }
+
+    if (hadExpired) {
+      try {
+        await SecureStore.setItemAsync(ATTENDANCE_LOCKS_KEY, JSON.stringify(cleaned));
+      } catch {
+        // Ignorar fallo de escritura en SecureStore
+      }
+    }
+
     return cleaned;
   } catch {
     return {};
@@ -241,10 +389,24 @@ export async function setStudent24hLock(
   try {
     await SecureStore.setItemAsync(ATTENDANCE_LOCKS_KEY, JSON.stringify(current));
   } catch {
-    // Ignorar fallo de escritura en SecureStore si el estado en memoria ya está actualizado
+    // Si falla la escritura, el lock no se persiste pero se retorna el expiry
+    // para que el llamador pueda manejarlo en memoria si lo desea.
   }
 
   return expiry;
+}
+
+export async function clearStudentLock(
+  sectionId: number,
+  studentId: number,
+): Promise<void> {
+  const current = await getAttendanceLocks();
+  delete current[lockKey(sectionId, studentId)];
+  try {
+    await SecureStore.setItemAsync(ATTENDANCE_LOCKS_KEY, JSON.stringify(current));
+  } catch {
+    // Ignorar fallo de escritura en SecureStore
+  }
 }
 
 export function getStudentLockExpiry(
@@ -276,7 +438,7 @@ export function formatRemainingLock(
   nowMs: number = Date.now(),
 ): string {
   const diffMs = Math.max(0, expiryMs - nowMs);
-  const totalMinutes = Math.ceil(diffMs / 60000);
+  const totalMinutes = Math.floor(diffMs / 60000);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   if (hours > 0) {
@@ -311,3 +473,22 @@ export async function createClassSession(
     }),
   });
 }
+
+// ── NUEVO: cerrar sesión de clase ──────────────────────────────
+export async function closeClassSession(
+  sessionId: number,
+  observation?: string,
+): Promise<CloseClassSessionResponse> {
+  return apiRequest<CloseClassSessionResponse>(
+    `/api/v1/teacher/sessions/${sessionId}/close`,
+    {
+      method: 'POST',
+      body: JSON.stringify(
+        observation && observation.trim() !== ''
+          ? { observation: observation.trim() }
+          : {},
+      ),
+    },
+  );
+}
+// ────────────────────────────────────────────────────────────────

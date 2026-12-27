@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Student\StoreCarnetPhotoRequest;
 use App\Http\Requests\Student\StoreJustificationRequest;
 use App\Http\Requests\Student\StudentDashboardRequest;
 use App\Services\Student\StudentDashboardService;
 use App\Support\AuthMessages;
+use App\Support\StudentMessages;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +16,8 @@ use Illuminate\View\View;
 class StudentController extends Controller
 {
     public function __construct(
-        private readonly StudentDashboardService $studentService
+        private readonly StudentDashboardService $studentService,
+        private readonly StudentEnrollmentController $enrollmentController,
     ) {}
 
     public function index(StudentDashboardRequest $request): View
@@ -43,27 +46,20 @@ class StudentController extends Controller
 
         return redirect()
             ->route('dashboard.estudiante')
-            ->with('student_status', $this->studentService->justificationStoredStatus());
+            ->with('student_status', StudentMessages::justificationStored());
     }
 
-    public function storeCarnetPhoto(Request $request): JsonResponse|RedirectResponse
+    public function storeCarnetPhoto(StoreCarnetPhotoRequest $request): JsonResponse|RedirectResponse
     {
         $studentId = $this->studentService->resolveAuthenticatedStudentId($request);
         abort_if($studentId === null, 401, AuthMessages::unauthenticated());
-        abort_if(! $this->studentService->hasActiveStudentRole($studentId), 403, AuthMessages::unauthorizedModule());
+        abort_if(
+            ! $this->studentService->hasActiveStudentRole($studentId),
+            403,
+            AuthMessages::unauthorizedModule()
+        );
 
-        $validated = $request->validate([
-            'photo' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
-            'rotation' => ['nullable', 'integer', 'in:0,90,180,270'],
-        ], [
-            'photo.required' => 'Debe seleccionar o capturar una fotografía para el carnet.',
-            'photo.image' => 'El archivo seleccionado debe ser una imagen válida.',
-            'photo.mimes' => 'Formatos permitidos: JPG, JPEG o PNG.',
-            'photo.max' => 'La fotografía no puede superar los 5 MB.',
-            'rotation.in' => 'El ángulo de rotación debe ser 0, 90, 180 o 270 grados.',
-        ]);
-
-        $rotation = (int) ($validated['rotation'] ?? 0);
+        $rotation = (int) ($request->validated()['rotation'] ?? 0);
         $photoResult = $this->studentService->storeCarnetPhoto(
             $studentId,
             $request->file('photo'),
@@ -72,15 +68,71 @@ class StudentController extends Controller
 
         if ($request->expectsJson() || $request->is('api/*')) {
             return response()->json([
-                'message' => 'Fotografía del carnet guardada correctamente.',
+                'message'         => StudentMessages::carnetPhotoSaved(),
                 'profile_picture' => $photoResult['path'],
-                'photo_url' => $photoResult['url'],
-                'rotation' => $rotation,
+                'photo_url'       => $photoResult['url'],
+                'rotation'        => $rotation,
             ], 200);
         }
 
         return redirect()
             ->route('dashboard.estudiante')
-            ->with('student_status', 'Fotografía del carnet actualizada correctamente.');
+            ->with('student_status', StudentMessages::carnetPhotoSavedWeb());
+    }
+
+    /**
+     * Resumen de asistencias del estudiante autenticado (JSON para API móvil).
+     */
+    public function attendancesApi(Request $request): JsonResponse
+    {
+        $studentId = $this->studentService->resolveAuthenticatedStudentId($request);
+        if ($studentId === null) {
+            return response()->json([
+                'ok'      => false,
+                'message' => AuthMessages::unauthenticated(),
+            ], 401);
+        }
+
+        $overview = $this->studentService->getAttendanceOverview($studentId);
+
+        return response()->json([
+            'ok'          => true,
+            'summary'     => $overview['summary'],
+            'enrollments' => $overview['enrollments'],
+        ]);
+    }
+
+    /**
+     * Historial de asistencia del estudiante autenticado para una sección específica.
+     */
+    public function sectionAttendanceApi(Request $request, int $sectionId): JsonResponse
+    {
+        $studentId = $this->studentService->resolveAuthenticatedStudentId($request);
+        if ($studentId === null) {
+            return response()->json([
+                'ok'      => false,
+                'message' => AuthMessages::unauthenticated(),
+            ], 401);
+        }
+
+        $history = $this->studentService->getSubjectAttendanceHistory($studentId, $sectionId);
+
+        return response()
+            ->json([
+                'ok'      => true,
+                'history' => $history,
+            ])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache');
+    }
+
+    public function enrollmentOfferApi(Request $request): JsonResponse
+    {
+        return $this->enrollmentController->offer($request);
+    }
+
+    public function storeEnrollmentApi(Request $request): JsonResponse
+    {
+        return $this->enrollmentController->store($request);
     }
 }
