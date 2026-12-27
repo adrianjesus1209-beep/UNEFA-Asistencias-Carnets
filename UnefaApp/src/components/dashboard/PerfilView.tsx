@@ -5,7 +5,7 @@ import {
   TextInput,
   Pressable,
   ActivityIndicator,
-  Alert,
+  Image,
 } from 'react-native';
 import {
   User,
@@ -15,51 +15,75 @@ import {
   KeyRound,
   Eye,
   EyeOff,
-  CheckCircle2,
 } from 'lucide-react-native';
 import { UnefaColors } from '@/constants/theme';
 import { RoleConfig } from './types';
 import { apiRequest } from '@/services/api';
 import { getToken } from '@/services/tokenStorage';
+import { useAlert } from '@/context/AlertContext';
+import { CardSkeleton } from './SystemSkeletons';
+
+export interface SelectedPhotoAsset {
+  uri: string;
+  name: string;
+  mimeType: string;
+  source: 'camera' | 'gallery' | 'file';
+}
 
 interface PerfilViewProps {
   config: RoleConfig;
   token?: string | null;
   onLogout?: () => void;
+  initialPhotoUri?: string | null;
+  uploadUrl?: string;
+  onPhotoSaved?: (photoUrl: string) => Promise<void> | void;
+  onSavePhoto?: (
+    asset: SelectedPhotoAsset,
+    rotation: number
+  ) => Promise<string | void> | string | void;
 }
 
 const PASSWORD_REGEX = /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[#$\/&+]).{8,16}$/;
 
-export function PerfilView({ config, token: propToken }: PerfilViewProps) {
+export function PerfilView({
+  config,
+  token: propToken,
+  initialPhotoUri = null,
+}: PerfilViewProps) {
+  const { showError, showSuccess } = useAlert();
   const [resolvedToken, setResolvedToken] = useState<string | null>(propToken ?? null);
-  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isLoadingProfile, setIsLoadingProfile] = useState<boolean>(true);
 
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
-
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
 
   useEffect(() => {
-    if (propToken) {
-      setResolvedToken(propToken);
-      return;
-    }
-
     let active = true;
-    getToken()
-      .then((t) => {
-        if (active) setResolvedToken(t);
-      })
-      .catch(() => {
+
+    const loadSession = async () => {
+      try {
+        if (propToken) {
+          if (active) setResolvedToken(propToken);
+        } else {
+          const t = await getToken();
+          if (active) setResolvedToken(t);
+        }
+      } catch {
         if (active) setResolvedToken(null);
-      });
+      } finally {
+        setTimeout(() => {
+          if (active) setIsLoadingProfile(false);
+        }, 350);
+      }
+    };
+
+    loadSession();
 
     return () => {
       active = false;
@@ -85,18 +109,18 @@ export function PerfilView({ config, token: propToken }: PerfilViewProps) {
   const handleChangePassword = async () => {
     if (isSubmitting) return;
 
-    setFeedbackError(null);
-    setFeedbackSuccess(null);
-
     const validationError = validatePasswordForm();
     if (validationError) {
-      setFeedbackError(validationError);
+      showError('Error de validación', validationError);
       return;
     }
 
     const activeToken = resolvedToken ?? (await getToken());
     if (!activeToken) {
-      setFeedbackError('No se encontró una sesión activa. Inicia sesión nuevamente.');
+      showError(
+        'Sesión requerida',
+        'No se encontró una sesión activa. Inicia sesión nuevamente.',
+      );
       return;
     }
 
@@ -113,27 +137,33 @@ export function PerfilView({ config, token: propToken }: PerfilViewProps) {
             password: newPassword,
             password_confirmation: confirmPassword,
           },
-        }
+        },
       );
 
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setFeedbackSuccess(
-        response?.message || 'Contraseña actualizada correctamente.'
-      );
-      Alert.alert(
+      showSuccess(
         'Contraseña actualizada',
-        response?.message || 'Tu contraseña institucional ha sido modificada.'
+        response?.message || 'Tu contraseña institucional ha sido modificada.',
       );
     } catch (err: any) {
       const msg =
         err?.message || 'No se pudo actualizar la contraseña. Verifica tus datos.';
-      setFeedbackError(msg);
+      showError('Error al actualizar', msg);
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  if (isLoadingProfile) {
+    return (
+      <View className="gap-5">
+        <CardSkeleton lines={2} />
+        <CardSkeleton lines={3} />
+      </View>
+    );
+  }
 
   return (
     <View className="gap-5">
@@ -143,7 +173,7 @@ export function PerfilView({ config, token: propToken }: PerfilViewProps) {
           <Text
             className="text-[10px] font-black tracking-widest uppercase"
             style={{ color: UnefaColors.blue }}>
-            PERFIL Y SEGURIDAD INSTITUCIONAL
+            PERFIL Y SEGURIDAD
           </Text>
         </View>
         <Text className="text-lg font-black text-slate-900 mb-1">
@@ -164,12 +194,20 @@ export function PerfilView({ config, token: propToken }: PerfilViewProps) {
         <View className="bg-slate-50 rounded-2xl p-4 border border-slate-200">
           <View className="flex-row items-center gap-3.5 mb-3.5">
             <View
-              className="w-14 h-14 rounded-2xl items-center justify-center border-2"
+              className="w-14 h-14 rounded-2xl items-center justify-center border-2 overflow-hidden"
               style={{
                 backgroundColor: UnefaColors.navy,
                 borderColor: UnefaColors.gold,
               }}>
-              <User size={28} color="#ffffff" />
+              {initialPhotoUri ? (
+                <Image
+                  source={{ uri: initialPhotoUri }}
+                  className="w-full h-full"
+                  resizeMode="cover"
+                />
+              ) : (
+                <User size={28} color="#ffffff" />
+              )}
             </View>
             <View className="flex-1">
               <Text className="text-base font-black text-slate-900 leading-tight">
@@ -207,7 +245,6 @@ export function PerfilView({ config, token: propToken }: PerfilViewProps) {
         </View>
       </View>
 
-      {/* Seguridad: Cambiar contraseña */}
       <View className="bg-white rounded-[18px] p-4 border border-slate-200">
         <View className="flex-row items-center justify-between gap-2 mb-2">
           <View className="flex-row items-center gap-2">
@@ -220,8 +257,6 @@ export function PerfilView({ config, token: propToken }: PerfilViewProps) {
             accessibilityRole="button"
             onPress={() => {
               setIsFormOpen((prev) => !prev);
-              setFeedbackError(null);
-              setFeedbackSuccess(null);
             }}
             className="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-300">
             <Text
@@ -235,21 +270,6 @@ export function PerfilView({ config, token: propToken }: PerfilViewProps) {
         <Text className="text-xs text-slate-500 leading-4 mb-3">
           Usa de 8 a 16 caracteres con al menos una mayúscula, una minúscula, un número y un símbolo (#$/&+).
         </Text>
-
-        {feedbackSuccess && (
-          <View className="flex-row items-center gap-2 bg-emerald-50 border border-emerald-300 rounded-xl p-3 mb-3">
-            <CheckCircle2 size={18} color="#059669" />
-            <Text className="flex-1 text-xs font-bold text-emerald-800">
-              {feedbackSuccess}
-            </Text>
-          </View>
-        )}
-
-        {feedbackError && (
-          <View className="bg-red-50 border border-red-200 rounded-xl p-3 mb-3">
-            <Text className="text-xs font-bold text-red-700">{feedbackError}</Text>
-          </View>
-        )}
 
         {isFormOpen && (
           <View className="gap-3 pt-2 border-t border-slate-100">

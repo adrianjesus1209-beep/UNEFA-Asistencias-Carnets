@@ -9,7 +9,8 @@ class SectionEnrollment extends Model
 {
     protected $table = 'section_enrollment';
 
-    public $timestamps = false;
+    const CREATED_AT = 'assigned_at';
+    const UPDATED_AT = 'updated_at';
 
     protected $fillable = [
         'student_id',
@@ -26,6 +27,7 @@ class SectionEnrollment extends Model
 
     protected $casts = [
         'is_dragged'               => 'boolean',
+        'final_grade'              => 'integer',
         'validated_by_coordinator' => 'boolean',
         'is_cycle_closed'          => 'boolean',
         'assigned_at'              => 'datetime',

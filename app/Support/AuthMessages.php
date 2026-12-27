@@ -4,10 +4,6 @@ namespace App\Support;
 
 final class AuthMessages
 {
-    /* ============================================================
-     * VALIDACIÓN
-     * ============================================================ */
-
     public static function validation(): array
     {
         return [
@@ -21,10 +17,6 @@ final class AuthMessages
             'device_name.max'   => 'El nombre del dispositivo excede el límite permitido.',
         ];
     }
-
-    /* ============================================================
-     * AUTENTICACIÓN
-     * ============================================================ */
 
     public static function tooManyAttempts(int $minutes): string
     {
@@ -61,10 +53,6 @@ final class AuthMessages
         return 'Sesión cerrada correctamente.';
     }
 
-    /* ============================================================
-     * AUTORIZACIÓN POR ROL / DASHBOARD
-     * ============================================================ */
-
     public static function unauthorizedModule(): string
     {
         return 'No tiene permisos para acceder a este módulo.';
@@ -88,5 +76,20 @@ final class AuthMessages
     public static function noActivePeriod(): string
     {
         return 'No hay un período académico activo en el sistema.';
+    }
+
+    public static function directorCodeRequired(): string
+    {
+        return 'Se requiere el código de acceso exclusivo del Director.';
+    }
+
+    public static function directorCodeExpired(): string
+    {
+        return 'Código vencido. Se ha generado un nuevo código por 180 días.';
+    }
+
+    public static function directorCodeInvalid(): string
+    {
+        return 'Código de acceso del Director inválido o ya reemplazado.';
     }
 }

@@ -12,15 +12,10 @@ const CHART_HEIGHT = 140;
 const Y_LABEL_WIDTH = 24;
 const GUIDES = [100, 75, 50, 25, 0];
 
-/**
- * Gráfico de barras por sección (sin dependencias): guías horizontales,
- * valor numérico sobre cada barra y código de sección debajo.
- */
 export function SupervisionBarChart({ data, color }: SupervisionBarChartProps) {
   return (
     <View accessibilityRole="image" accessibilityLabel="Gráfico de barras por sección">
       <View style={{ height: CHART_HEIGHT }}>
-        {/* Guías horizontales con escala 0-100% */}
         {GUIDES.map((pct) => (
           <View
             key={pct}
@@ -46,7 +41,6 @@ export function SupervisionBarChart({ data, color }: SupervisionBarChartProps) {
           </View>
         ))}
 
-        {/* Barras por sección */}
         <View
           className="h-full flex-row items-end gap-3"
           style={{ paddingLeft: Y_LABEL_WIDTH }}>
@@ -78,7 +72,6 @@ export function SupervisionBarChart({ data, color }: SupervisionBarChartProps) {
         </View>
       </View>
 
-      {/* Códigos de sección */}
       <View className="mt-2 flex-row gap-3" style={{ paddingLeft: Y_LABEL_WIDTH }}>
         {data.map((item) => (
           <Text key={item.section} className="flex-1 text-center text-[10px] font-black text-slate-500">

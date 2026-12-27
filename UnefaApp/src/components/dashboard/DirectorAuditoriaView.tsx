@@ -4,7 +4,6 @@ import {
   Text,
   TextInput,
   Pressable,
-  ActivityIndicator,
   Modal,
 } from 'react-native';
 import {
@@ -32,6 +31,7 @@ import {
   DirectorCoordinatorOption,
   getDirectorDashboard,
 } from '@/services/director';
+import { ListSkeleton } from './SystemSkeletons';
 
 const PER_PAGE = 8;
 
@@ -96,7 +96,14 @@ export function DirectorAuditoriaView() {
         setCareers(payload.carreras);
       }
       if (Array.isArray(payload?.coordinadores)) {
-        setCoordinators(payload.coordinadores);
+        const uniqueMap = new Map<number, DirectorCoordinatorOption>();
+        for (const coord of payload.coordinadores) {
+          const id = Number(coord.id);
+          if (!uniqueMap.has(id)) {
+            uniqueMap.set(id, { ...coord, id });
+          }
+        }
+        setCoordinators(Array.from(uniqueMap.values()));
       }
     } catch {
       // No bloquea la vista de auditoría
@@ -174,8 +181,8 @@ export function DirectorAuditoriaView() {
         visible={Boolean(errorModalMessage)}
         animationType="fade"
         onRequestClose={() => setErrorModalMessage(null)}>
-        <View className="flex-1 bg-slate-950/55 items-center justify-center px-5">
-          <View className="w-full max-w-[380px] bg-white rounded-[22px] p-5 border border-slate-200 gap-4">
+        <View className="flex-1 bg-slate-950/60 items-center justify-center px-5">
+          <View className="w-full max-w-[380px] bg-white rounded-[22px] p-5 border-2 border-red-600 gap-4">
             <View className="flex-row items-start gap-3">
               <View className="w-10 h-10 rounded-2xl bg-red-50 items-center justify-center">
                 <AlertCircle size={22} color="#dc2626" />
@@ -190,7 +197,8 @@ export function DirectorAuditoriaView() {
             <View className="flex-row justify-end">
               <Pressable
                 onPress={() => setErrorModalMessage(null)}
-                className="px-4 py-2.5 rounded-xl bg-red-600 active:opacity-80">
+                className="px-4 py-2.5 rounded-xl active:opacity-80"
+                style={{ backgroundColor: UnefaColors.navy }}>
                 <Text className="text-xs font-black text-white">Entendido</Text>
               </Pressable>
             </View>
@@ -299,12 +307,7 @@ export function DirectorAuditoriaView() {
       </View>
 
       {isLoading ? (
-        <View className="bg-white rounded-[18px] p-6 border border-slate-200 items-center">
-          <ActivityIndicator size="small" color={UnefaColors.navy} />
-          <Text className="text-xs font-semibold text-slate-500 mt-2">
-            Cargando registros de auditoría...
-          </Text>
-        </View>
+        <ListSkeleton rows={5} />
       ) : logs.length === 0 ? (
         <View className="bg-white rounded-[18px] p-6 border border-slate-200 items-center">
           <Text className="text-xs font-bold text-slate-500">

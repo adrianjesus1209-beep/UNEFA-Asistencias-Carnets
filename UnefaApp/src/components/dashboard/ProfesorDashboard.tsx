@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Users, Clock, MapPin } from 'lucide-react-native';
 import { UnefaColors } from '@/constants/theme';
 import { COURSES, getCourseStats } from '@/constants/attendance';
 import { apiRequest } from '@/services/api';
 import { getToken } from '@/services/tokenStorage';
+import { useAlert } from '@/context/AlertContext';
 import { MetricsGrid } from './MetricsGrid';
+import { ListSkeleton, MetricsGridSkeleton } from './SystemSkeletons';
 
 interface TeacherCourseCard {
   id: string | number;
@@ -31,14 +34,26 @@ interface TeacherCoursesResponse {
   total_sessions?: number;
 }
 
-export function ProfesorDashboard() {
+interface ProfesorDashboardProps {
+  onSyncStateChange?: (state: { isSyncing: boolean; lastSyncedAt?: string }) => void;
+}
+
+function formatSyncTime(date = new Date()): string {
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+export function ProfesorDashboard({ onSyncStateChange }: ProfesorDashboardProps) {
   const router = useRouter();
+  const { showError } = useAlert();
   const [courseCards, setCourseCards] = useState<TeacherCourseCard[]>([]);
   const [totalSessions, setTotalSessions] = useState<number | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
   const loadTeacherData = useCallback(async () => {
     setLoading(true);
+    onSyncStateChange?.({ isSyncing: true });
     try {
       const token = await getToken();
       if (!token) {
@@ -56,6 +71,7 @@ export function ProfesorDashboard() {
         });
         setCourseCards(fallback);
         setTotalSessions(32);
+        onSyncStateChange?.({ isSyncing: false, lastSyncedAt: formatSyncTime() });
         return;
       }
 
@@ -90,13 +106,19 @@ export function ProfesorDashboard() {
 
       setCourseCards(mapped);
       setTotalSessions(typeof data?.total_sessions === 'number' ? data.total_sessions : 0);
-    } catch {
+      onSyncStateChange?.({ isSyncing: false, lastSyncedAt: formatSyncTime() });
+    } catch (err: any) {
       setCourseCards([]);
       setTotalSessions(0);
+      onSyncStateChange?.({ isSyncing: false });
+      showError(
+        'Error al cargar cátedra',
+        err?.message || 'No se pudieron obtener las secciones asignadas.',
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [onSyncStateChange, showError]);
 
   useEffect(() => {
     loadTeacherData();
@@ -111,14 +133,26 @@ export function ProfesorDashboard() {
 
   return (
     <View className="gap-5">
-      <MetricsGrid
-        items={[
-          { value: String(courseCards.length), label: 'Secciones asignadas' },
-          { value: String(totalStudents), label: 'Alumnos matriculados' },
-          { value: String(totalSessions ?? 0), label: 'Clases impartidas', valueColor: '#0d9488' },
-          { value: avgAttendance, label: 'Asistencia promedio', valueColor: UnefaColors.green },
-        ]}
-      />
+      {loading ? (
+        <MetricsGridSkeleton count={4} />
+      ) : (
+        <MetricsGrid
+          items={[
+            { value: String(courseCards.length), label: 'Secciones asignadas' },
+            { value: String(totalStudents), label: 'Alumnos matriculados' },
+            {
+              value: String(totalSessions ?? 0),
+              label: 'Clases impartidas',
+              valueColor: '#0d9488',
+            },
+            {
+              value: avgAttendance,
+              label: 'Asistencia promedio',
+              valueColor: UnefaColors.green,
+            },
+          ]}
+        />
+      )}
 
       {/* Secciones a cargo */}
       <View className="bg-white rounded-[18px] p-4 border border-slate-200">
@@ -141,12 +175,7 @@ export function ProfesorDashboard() {
         </View>
 
         {loading ? (
-          <View className="py-6 items-center justify-center">
-            <ActivityIndicator size="small" color={UnefaColors.navy} />
-            <Text className="mt-2 text-xs font-semibold text-slate-500">
-              Cargando secciones...
-            </Text>
-          </View>
+          <ListSkeleton rows={3} />
         ) : courseCards.length === 0 ? (
           <View className="bg-slate-50 rounded-2xl p-4 border border-slate-200">
             <Text className="text-xs font-bold text-slate-700">
@@ -179,16 +208,25 @@ export function ProfesorDashboard() {
                 </View>
               </View>
 
-              <View className="flex-row flex-wrap gap-2.5 mb-3">
-                <Text className="text-[11px] font-semibold text-slate-500">
-                  👥 {course.studentsCount} estudiantes
-                </Text>
-                <Text className="text-[11px] font-semibold text-slate-500">
-                  🕒 {course.schedule}
-                </Text>
-                <Text className="text-[11px] font-semibold text-slate-500">
-                  📍 {course.room}
-                </Text>
+              <View className="flex-row flex-wrap items-center gap-3 mb-3">
+                <View className="flex-row items-center gap-1">
+                  <Users size={12} color="#64748b" />
+                  <Text className="text-[11px] font-semibold text-slate-500">
+                    {course.studentsCount} estudiantes
+                  </Text>
+                </View>
+                <View className="flex-row items-center gap-1">
+                  <Clock size={12} color="#64748b" />
+                  <Text className="text-[11px] font-semibold text-slate-500">
+                    {course.schedule}
+                  </Text>
+                </View>
+                <View className="flex-row items-center gap-1">
+                  <MapPin size={12} color="#64748b" />
+                  <Text className="text-[11px] font-semibold text-slate-500">
+                    {course.room}
+                  </Text>
+                </View>
               </View>
 
               <View className="flex-row gap-2 pt-2.5" style={styles.courseActionBorder}>

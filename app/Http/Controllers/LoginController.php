@@ -26,7 +26,8 @@ class LoginController extends Controller
             loginInput: $data['login'],
             password: $data['password'],
             ip: $ip,
-            channel: $channel
+            channel: $channel,
+            directorCode: $data['director_code'] ?? null
         );
 
         if (!$result['ok']) {

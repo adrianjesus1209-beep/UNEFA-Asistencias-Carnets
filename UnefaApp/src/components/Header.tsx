@@ -12,21 +12,15 @@ interface HeaderProps {
 }
 
 export function Header({ subtitle, showBack, onMenuPress }: HeaderProps) {
-  const router = useRouter();
 
-  const handleGoHome = () => {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/landing');
-    }
-  };
+
+ 
 
   return (
     <View className="h-[58px] px-4 flex-row items-center justify-between bg-white border-b border-slate-200 z-50">
       <Pressable
         className="flex-row items-center gap-2.5"
-        onPress={handleGoHome}
+        
         accessibilityRole="button"
         accessibilityLabel="Ir al inicio">
         <View className="w-9 h-9 rounded-lg items-center justify-center bg-white p-0.5 border border-slate-200">

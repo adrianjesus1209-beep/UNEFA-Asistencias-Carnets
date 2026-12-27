@@ -5,6 +5,8 @@ namespace App\DAO;
 use App\DAO\Contracts\TeacherSubjectDAOInterface;
 use App\Models\TeacherSubject;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB; 
+use Illuminate\Support\Facades\Schema;
 
 class TeacherSubjectDAO implements TeacherSubjectDAOInterface {
     public function subjectsByTeacher(int $teacherId): Collection {
@@ -34,5 +36,36 @@ class TeacherSubjectDAO implements TeacherSubjectDAOInterface {
         return (bool) TeacherSubject::where('teacher_id', $teacherId)
             ->where('subject_id', $subjectId)
             ->delete();
+    }
+
+        public function exists(int $teacherId, int $subjectId): bool {
+        if (!Schema::hasTable('teacher_subject')) {
+            return false;
+        }
+        return DB::table('teacher_subject')
+            ->where('teacher_id', $teacherId)
+            ->where('subject_id', $subjectId)
+            ->exists();
+    }
+
+    public function cleanupIfOrphan(int $teacherId, int $subjectId): void {
+        if (
+            $teacherId <= 0 || $subjectId <= 0 ||
+            !Schema::hasTable('teacher_subject') || !Schema::hasTable('section')
+        ) {
+            return;
+        }
+
+        $stillHasSection = DB::table('section')
+            ->where('teacher_id', $teacherId)
+            ->where('subject_id', $subjectId)
+            ->exists();
+
+        if (!$stillHasSection) {
+            DB::table('teacher_subject')
+                ->where('teacher_id', $teacherId)
+                ->where('subject_id', $subjectId)
+                ->delete();
+        }
     }
 }

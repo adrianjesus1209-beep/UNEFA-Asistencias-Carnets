@@ -17,6 +17,8 @@ export interface DirectorCareerItem {
   nombre: string;
   coordinador_id: number | null;
   coordinador: string;
+  coordinador_activo?: boolean;
+  is_active_period?: boolean;
   alumnos: number;
   docentes: number;
   secciones: number;
@@ -28,23 +30,44 @@ export interface DirectorCoordinatorOption {
   id: number;
   nombre: string;
   is_active?: boolean;
+  career_id?: number | null;
+  carreras?: string[];
+}
+
+export interface DirectorTeacherOption {
+  id: number;
+  nombre: string;
+  cedula?: string;
+  email?: string;
+  roles?: string[];
+  is_coordinator?: boolean;
+  carreras?: string[];
 }
 
 export interface DirectorDashboardPayload {
   periodo?: {
-    id: number;
+    id: number | null;
     nombre: string;
+    is_active?: boolean;
+    status?: string;
+    estado?: string;
+    secciones_activas?: number;
+    tiene_actividad?: boolean;
   } | null;
   metricas?: {
     estudiantes_registrados?: number | string;
     profesores_activos?: number | string;
+    carreras_activas?: number | string;
+    coordinadores_activos?: number | string;
     matricula_total?: number | string;
     personal_activo?: number | string;
     asistencia_general?: number | string;
     lecturas_qr?: number | string;
   };
   carreras?: DirectorCareerItem[];
+  catalogo_carreras?: DirectorCareerItem[];
   coordinadores?: DirectorCoordinatorOption[];
+  profesores?: DirectorTeacherOption[];
 }
 
 export interface RegisterCoordinatorPayload {
@@ -62,6 +85,11 @@ export interface RegisterCoordinatorPayload {
 export interface AssignCoordinatorPayload {
   career_id: number;
   coordinator_id: number | null;
+}
+
+export interface AssignTeacherCoordinatorPayload {
+  teacher_id: number;
+  career_id: number;
 }
 
 export interface RegisterCareerPayload {
@@ -126,6 +154,19 @@ export async function assignCareerCoordinator(
   if (!token) throw new Error('Sesión no válida. Inicia sesión nuevamente.');
 
   return apiRequest('/api/v1/director/careers/assign-coordinator', {
+    method: 'POST',
+    token,
+    body: payload,
+  });
+}
+
+export async function assignTeacherAsCoordinator(
+  payload: AssignTeacherCoordinatorPayload,
+): Promise<{ ok: boolean; message?: string }> {
+  const token = await getToken();
+  if (!token) throw new Error('Sesión no válida. Inicia sesión nuevamente.');
+
+  return apiRequest('/api/v1/director/teachers/assign-coordinator', {
     method: 'POST',
     token,
     body: payload,

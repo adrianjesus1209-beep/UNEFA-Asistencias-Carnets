@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\DAO\Contracts\AuditLogDAOInterface;
 use App\DAO\Contracts\FailedAttemptDAOInterface;
+use App\DAO\Contracts\VerificationCodeDAOInterface;
 use App\Models\UserAccount;
 use App\Support\AuthMessages;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -16,17 +18,25 @@ class AuthService
     private const WINDOW_MINUTES = 15;
     private const DEFAULT_DEVICE = 'mobile-app';
     private const TOKEN_TTL_HOURS = 12;
+    private const DIRECTOR_CODE_TTL_DAYS = 180;
+    private const DIRECTOR_CODE_TYPE = '2FA_Login';
 
     public function __construct(
         private readonly FailedAttemptDAOInterface $failedAttempts,
-        private readonly AuditLogDAOInterface $auditLogs
+        private readonly AuditLogDAOInterface $auditLogs,
+        private readonly VerificationCodeDAOInterface $verificationCodes,
     ) {}
 
     /**
      * @return array{ok: bool, user?: UserAccount, role?: string, message?: string, status?: int}
      */
-    public function attemptLogin(string $loginInput, string $password, string $ip, string $channel): array
-    {
+    public function attemptLogin(
+        string $loginInput,
+        string $password,
+        string $ip,
+        string $channel,
+        ?string $directorCode = null
+    ): array {
         $throttleKey = $channel . ':' . sha1(Str::lower($loginInput) . '|' . $ip);
 
         if ($this->isRateLimited($throttleKey, $ip, $channel)) {
@@ -61,6 +71,20 @@ class AuthService
             ];
         }
 
+        if ($this->requiresDirectorCode($user)) {
+            $validation = $this->validateDirectorCode((int) $user->id, $directorCode);
+
+            if (!$validation['ok']) {
+                $this->registerFailure($throttleKey, $ip, $channel, $loginInput, $user);
+
+                return [
+                    'ok'      => false,
+                    'status'  => 403,
+                    'message' => $validation['message'],
+                ];
+            }
+        }
+
         RateLimiter::clear($throttleKey);
         $this->failedAttempts->clear($ip, $channel);
 
@@ -69,6 +93,100 @@ class AuthService
             'user' => $user,
             'role' => $activeRole,
         ];
+    }
+
+    /**
+     * Genera un código de acceso de 180 días para el Director y lo guarda en verification_code.
+     * Marca cualquier código previo no usado como is_used = 1.
+     *
+     * @param int $userId
+     * @param int $ttlDays
+     * @return array{code: string, expires_at: string}
+     */
+    public function generateAndStoreDirectorCode(int $userId, int $ttlDays = self::DIRECTOR_CODE_TTL_DAYS): array
+    {
+        $code = strtoupper(Str::random(6));
+        $expiresAt = now()->addDays(max(1, $ttlDays));
+
+        DB::transaction(function () use ($userId, $code, $expiresAt) {
+            $this->verificationCodes->invalidateActiveCodes($userId, self::DIRECTOR_CODE_TYPE);
+            $this->verificationCodes->createCode($userId, $code, self::DIRECTOR_CODE_TYPE, $expiresAt);
+        });
+
+        return [
+            'code'       => $code,
+            'expires_at' => $expiresAt->toDateTimeString(),
+        ];
+    }
+
+    /**
+     * Valida el código del Director (reutilizable hasta que venza o se cambie).
+     * Si está vencido, lo marca como usado (is_used = 1), avisa y genera uno nuevo por 180 días.
+     *
+     * @return array{ok: bool, message?: string}
+     */
+    private function validateDirectorCode(int $userId, ?string $directorCode): array
+    {
+        $providedCode = strtoupper(trim((string) ($directorCode ?? '')));
+
+        if ($providedCode === '') {
+            return [
+                'ok'      => false,
+                'message' => AuthMessages::directorCodeRequired(),
+            ];
+        }
+
+        return DB::transaction(function () use ($userId, $providedCode) {
+            $now = now();
+
+            $matchingCode = $this->verificationCodes->findActiveCodeByValue(
+                $userId,
+                self::DIRECTOR_CODE_TYPE,
+                $providedCode
+            );
+
+            if ($matchingCode) {
+                if ($now->greaterThanOrEqualTo($matchingCode->expires_at)) {
+                    $this->verificationCodes->markCodeAsUsed((int) $matchingCode->id);
+                    $this->generateAndStoreDirectorCode($userId, self::DIRECTOR_CODE_TTL_DAYS);
+
+                    return [
+                        'ok'      => false,
+                        'message' => AuthMessages::directorCodeExpired(),
+                    ];
+                }
+
+                return ['ok' => true];
+            }
+
+            $expiredActive = $this->verificationCodes->findExpiredActiveCode(
+                $userId,
+                self::DIRECTOR_CODE_TYPE
+            );
+
+            if ($expiredActive) {
+                $this->verificationCodes->markCodeAsUsed((int) $expiredActive->id);
+                $this->generateAndStoreDirectorCode($userId, self::DIRECTOR_CODE_TTL_DAYS);
+
+                return [
+                    'ok'      => false,
+                    'message' => AuthMessages::directorCodeExpired(),
+                ];
+            }
+
+            return [
+                'ok'      => false,
+                'message' => AuthMessages::directorCodeInvalid(),
+            ];
+        });
+    }
+
+    private function requiresDirectorCode(UserAccount $user): bool
+    {
+        return $user->roles()
+            ->wherePivot('is_active', 1)
+            ->whereIn('role_name', ['Director', 'Super Administrator'])
+            ->exists();
     }
 
     public function resolveDashboardRoute(string $roleName): string
@@ -169,13 +287,28 @@ class AuthService
 
     private function findUserByIdentifier(string $identifier): ?UserAccount
     {
-        $cleanDigits = preg_replace('/\D+/', '', $identifier);
+        $trimmed = trim($identifier);
+        $cleanDigits = preg_replace('/\D+/', '', $trimmed);
+
+        $nationality = null;
+        if (preg_match('/^([VE])[\s\-]*\d+$/i', $trimmed, $matches)) {
+            $nationality = strtoupper($matches[1]);
+        }
 
         return UserAccount::query()
             ->with(['profile', 'roles'])
-            ->where(function ($query) use ($identifier, $cleanDigits) {
-                $query->where('email', $identifier)
-                    ->orWhere('username', $identifier);
+            ->where(function ($query) use ($trimmed, $cleanDigits, $nationality) {
+                if ($nationality !== null && $cleanDigits !== '') {
+                    $query->whereHas('profile', function ($q) use ($nationality, $cleanDigits) {
+                        $q->where('id_type', $nationality)
+                            ->where('id_number', $cleanDigits);
+                    });
+
+                    return;
+                }
+
+                $query->where('email', $trimmed)
+                    ->orWhere('username', $trimmed);
 
                 if ($cleanDigits !== '') {
                     $query->orWhere('username', $cleanDigits)

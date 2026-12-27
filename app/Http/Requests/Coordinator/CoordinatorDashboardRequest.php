@@ -40,6 +40,10 @@ class CoordinatorDashboardRequest extends FormRequest
             $sanitized['email'] = trim(strip_tags((string) $this->input('email')));
         }
 
+        if ($this->has('qr_code')) {
+            $sanitized['qr_code'] = trim(strip_tags((string) $this->input('qr_code')));
+        }
+
         if (!empty($sanitized)) {
             $this->merge($sanitized);
         }
@@ -48,25 +52,31 @@ class CoordinatorDashboardRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'career_id' => ['nullable', 'integer', 'min:1'],
-            'period_id' => ['nullable', 'integer', 'min:1'],
-            'search'    => ['nullable', 'string', 'max:100'],
-            'cedula'    => ['nullable', 'regex:' . self::REGEX_CEDULA, 'max:15'],
-            'nombres'   => ['nullable', 'regex:' . self::REGEX_SOLO_LETRAS, 'max:80'],
-            'apellidos' => ['nullable', 'regex:' . self::REGEX_SOLO_LETRAS, 'max:80'],
-            'email'     => ['nullable', 'email', 'max:150'],
-            'password'  => ['nullable', 'string', 'min:8', 'max:16', 'regex:' . self::REGEX_CLAVE],
+            'career_id'     => ['nullable', 'integer', 'min:1'],
+            'period_id'     => ['nullable', 'integer', 'min:1'],
+            'section_id'    => ['nullable', 'integer', 'min:1'],
+            'search'        => ['nullable', 'string', 'max:100'],
+            'cedula'        => ['nullable', 'regex:' . self::REGEX_CEDULA, 'max:15'],
+            'nombres'       => ['nullable', 'regex:' . self::REGEX_SOLO_LETRAS, 'max:80'],
+            'apellidos'     => ['nullable', 'regex:' . self::REGEX_SOLO_LETRAS, 'max:80'],
+            'email'         => ['nullable', 'email', 'max:150'],
+            'password'      => ['nullable', 'string', 'min:8', 'max:16', 'regex:' . self::REGEX_CLAVE],
+            'qr_code'       => ['nullable', 'string', 'max:255'],
+            'profile_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'cedula.regex'    => 'La cédula debe contener solo números, sin letras, puntos ni símbolos.',
-            'nombres.regex'   => 'Los nombres deben contener solo letras, sin números ni símbolos.',
-            'apellidos.regex' => 'Los apellidos deben contener solo letras, sin números ni símbolos.',
-            'email.email'     => 'El correo electrónico debe tener un formato válido.',
-            'password.regex'  => 'La contraseña debe tener entre 8 y 16 caracteres, con al menos 1 mayúscula, 1 minúscula, 1 número y 1 carácter especial (#$/&+/).',
+            'cedula.regex'        => 'La cédula debe contener solo números, sin letras, puntos ni símbolos.',
+            'nombres.regex'       => 'Los nombres deben contener solo letras, sin números ni símbolos.',
+            'apellidos.regex'     => 'Los apellidos deben contener solo letras, sin números ni símbolos.',
+            'email.email'         => 'El correo electrónico debe tener un formato válido.',
+            'password.regex'      => 'La contraseña debe tener entre 8 y 16 caracteres, con al menos 1 mayúscula, 1 minúscula, 1 número y 1 carácter especial (#$/&+/).',
+            'profile_photo.image' => 'El archivo seleccionado debe ser una imagen válida.',
+            'profile_photo.mimes' => 'La foto de perfil debe estar en formato JPG, JPEG, PNG o WEBP.',
+            'profile_photo.max'   => 'La foto de perfil no debe superar los 2 MB.',
         ];
     }
 }

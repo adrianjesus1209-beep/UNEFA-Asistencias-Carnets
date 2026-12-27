@@ -8,18 +8,20 @@ use App\DAO\Contracts\SectionEnrollmentDAOInterface;
 use App\DAO\Contracts\UserAccountDAOInterface;
 use App\Models\Attendance;
 use App\Models\Section;
+use App\Support\StudentMessages;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use RuntimeException;
 
 /**
  * Servicio del modulo Estudiante.
  *
  * Delega el acceso a datos a los DAOs y se enfoca en orquestar datos,
  * metricas, sanitizacion y almacenamiento de archivos.
+ *
+ * NO contiene SQL directo (DB::table) ni mensajes de error/éxito hardcodeados.
  */
 class StudentDashboardService
 {
@@ -31,6 +33,10 @@ class StudentDashboardService
         private readonly SectionEnrollmentDAOInterface $sectionEnrollmentDAO,
         private readonly AttendanceDAOInterface $attendanceDAO
     ) {}
+
+    // ────────────────────────────────────────────────────────────
+    // Autenticación / autorización
+    // ────────────────────────────────────────────────────────────
 
     public function resolveAuthenticatedStudentId(Request $request): ?int
     {
@@ -66,8 +72,12 @@ class StudentDashboardService
 
     public function justificationStoredStatus(): string
     {
-        return 'Justificativo consignado correctamente. Queda en estado Pendiente de revisión por Coordinación.';
+        return StudentMessages::justificationStored();
     }
+
+    // ────────────────────────────────────────────────────────────
+    // Dashboard (Blade)
+    // ────────────────────────────────────────────────────────────
 
     /**
      * @param  array<string, mixed>  $filters
@@ -76,7 +86,7 @@ class StudentDashboardService
     public function getDashboardData(int $studentId, array $filters = []): array
     {
         $account = $this->userAccountDAO->findStudentWithProfileAndCareer($studentId);
-        abort_if($account === null, 403, 'Acceso denegado: el usuario no posee un perfil de estudiante activo.');
+        abort_if($account === null, 403, StudentMessages::accessDenied());
 
         $profile = $account->profile;
         $career = $profile?->career;
@@ -90,16 +100,16 @@ class StudentDashboardService
             ])
             ->all();
 
-        $activePeriod = $this->resolveSelectedPeriod(
+        $candidatePeriod = $this->resolveSelectedPeriod(
             $periods,
             isset($filters['period_id']) ? (int) $filters['period_id'] : null
         );
 
-        $resolvedPeriodId = $activePeriod['id'] ?? $this->academicPeriodDAO->active()?->id;
+        $resolvedPeriodId = $candidatePeriod['id'] ?? null;
 
         $enrollments = $resolvedPeriodId !== null
             ? $this->sectionEnrollmentDAO->enrolledSectionsWithSubjects($studentId, (int) $resolvedPeriodId)
-            : $this->sectionEnrollmentDAO->activeEnrollmentsForStudent($studentId);
+            : collect();
 
         $filteredEnrollments = $enrollments
             ->filter(function ($enrollment) use ($filters): bool {
@@ -120,6 +130,10 @@ class StudentDashboardService
                 fn ($a, $b) => strcmp((string) ($a->section?->subject?->subject_code ?? ''), (string) ($b->section?->subject?->subject_code ?? '')),
             ])
             ->values();
+
+        // Solo se considera período activo/inscrito si el estudiante tiene materias en ese período
+        $hasEnrolledSubjects = $filteredEnrollments->isNotEmpty();
+        $activePeriod = $hasEnrolledSubjects ? $candidatePeriod : null;
 
         $sectionIds = $filteredEnrollments->pluck('section_id')->filter()->unique()->values()->all();
 
@@ -203,7 +217,7 @@ class StudentDashboardService
 
         $globalAttendance = $totalSessionsAll > 0
             ? round(($totalAttendedAll / $totalSessionsAll) * 100, 1)
-            : 100.0;
+            : 0.0;
 
         $averageGrade = $grades !== []
             ? number_format(array_sum($grades) / count($grades), 2, '.', '')
@@ -216,11 +230,11 @@ class StudentDashboardService
                     return false;
                 }
 
-                if (($activePeriod['id'] ?? null) !== null && (int) ($attendance->session?->period_id ?? 0) !== (int) $activePeriod['id']) {
+                if ($activePeriod === null) {
                     return false;
                 }
 
-                return true;
+                return (int) ($attendance->session?->period_id ?? 0) === (int) $activePeriod['id'];
             })
             ->take(15)
             ->values()
@@ -270,7 +284,7 @@ class StudentDashboardService
 
         $careerName = StudentInputSanitizer::plainText((string) ($career?->career_name ?? 'Sin carrera asignada'), 100);
         $semesterOrdinal = $this->formatSemesterOrdinal((int) ($profile?->current_semester ?? 1));
-        $periodName = $activePeriod['nombre'] ?? 'Sin período activo';
+        $periodName = $activePeriod['nombre'] ?? 'Sin período inscrito';
         $hasDragged = (bool) ($profile?->has_dragged_subjects ?? false);
         $credentialNumber = StudentInputSanitizer::plainText(
             $studentRole?->pivot?->credential_number ?: 'UNEFA-EST-' . str_pad((string) $studentId, 5, '0', STR_PAD_LEFT),
@@ -286,7 +300,7 @@ class StudentDashboardService
                 'carrera_mayusculas' => mb_strtoupper($careerName, 'UTF-8'),
                 'semestre_ordinal' => $semesterOrdinal,
                 'departamento' => $careerName . ' · ' . $semesterOrdinal . ' Semestre',
-                'subtitulo' => 'Matrícula Oficial ' . $periodName,
+                'subtitulo' => $hasEnrolledSubjects ? 'Matrícula Oficial ' . $periodName : 'Sin matrícula inscrita',
                 'insignia' => $hasDragged ? 'ESTUDIANTE CON ARRASTRE' : 'ESTUDIANTE REGULAR',
                 'condicion' => $hasDragged ? 'CONDICIÓN: REGULAR CON ARRASTRE' : 'CONDICIÓN: REGULAR ACTIVO',
                 'matricula' => $credentialNumber,
@@ -310,13 +324,17 @@ class StudentDashboardService
                 'promedio_general' => $averageGrade,
                 'asistencia_global' => $globalAttendance,
                 'asistencia_global_texto' => number_format($globalAttendance, 1, '.', '') . '%',
-                'es_solvente' => $globalAttendance >= 75.0 && ! $hasDragged,
+                'es_solvente' => $hasEnrolledSubjects && $globalAttendance >= 75.0 && ! $hasDragged,
             ],
             'asignaturas' => $asignaturas,
             'sesionesAusentes' => $absentSessions,
             'justificativos' => $justificativos,
         ];
     }
+
+    // ────────────────────────────────────────────────────────────
+    // Payload móvil (/api/v1/me)
+    // ────────────────────────────────────────────────────────────
 
     /**
      * Construye el payload estructurado para el endpoint /api/v1/me de la app móvil.
@@ -349,13 +367,39 @@ class StudentDashboardService
             ];
         }, $dashboard['asignaturas'] ?? []);
 
+        $hasEnrollments = count($enrollments) > 0;
+        $periodId = $hasEnrollments ? ($dashboard['periodo']['id'] ?? null) : null;
+        $rawPeriodName = $hasEnrollments ? trim((string) ($dashboard['periodo']['nombre'] ?? '')) : '';
+        $hasActivePeriod = $hasEnrollments
+            && $periodId !== null
+            && $rawPeriodName !== ''
+            && mb_strtolower($rawPeriodName, 'UTF-8') !== 'sin período inscrito'
+            && mb_strtolower($rawPeriodName, 'UTF-8') !== 'sin periodo inscrito'
+            && mb_strtolower($rawPeriodName, 'UTF-8') !== 'sin período activo'
+            && mb_strtolower($rawPeriodName, 'UTF-8') !== 'sin periodo activo';
+
+        $activePeriodPayload = $hasActivePeriod
+            ? [
+                'id' => (int) $periodId,
+                'name' => $rawPeriodName,
+                'period_name' => $rawPeriodName,
+                'nombre' => $rawPeriodName,
+            ]
+            : null;
+
         return [
             'enrollments' => $enrollments,
             'gpa' => (float) ($dashboard['metricas']['promedio_general'] ?? 0),
             'attendance_rate' => (float) ($dashboard['metricas']['asistencia_global'] ?? 0),
-            'active_period' => $dashboard['periodo'] ?? null,
+            'active_period' => $activePeriodPayload,
+            'current_period' => $activePeriodPayload,
+            'current_period_name' => $hasActivePeriod ? $rawPeriodName : null,
         ];
     }
+
+    // ────────────────────────────────────────────────────────────
+    // Carnet / foto
+    // ────────────────────────────────────────────────────────────
 
     /**
      * Guarda la fotografía del carnet del estudiante y actualiza profile_picture.
@@ -365,7 +409,11 @@ class StudentDashboardService
     public function storeCarnetPhoto(int $studentId, UploadedFile $photo, int $rotation = 0): array
     {
         $account = $this->userAccountDAO->findStudentWithProfileAndCareer($studentId);
-        abort_if($account === null || $account->profile === null, 404, 'Perfil de estudiante no encontrado.');
+        abort_if(
+            $account === null || $account->profile === null,
+            404,
+            StudentMessages::profileNotFound()
+        );
 
         $extension = strtolower($photo->getClientOriginalExtension() ?: $photo->extension() ?: 'jpg');
         if (! in_array($extension, ['jpg', 'jpeg', 'png'], true)) {
@@ -376,7 +424,7 @@ class StudentDashboardService
         $storedPath = $photo->storeAs('carnets/student_' . $studentId, $fileName, 'public');
 
         if (! is_string($storedPath) || $storedPath === '') {
-            throw new RuntimeException('No se pudo almacenar el archivo de fotografía.');
+            abort(500, StudentMessages::carnetPhotoStoreFailed());
         }
 
         $previousPath = (string) ($account->profile->profile_picture ?? '');
@@ -392,6 +440,10 @@ class StudentDashboardService
             'url' => url(Storage::url($storedPath)),
         ];
     }
+
+    // ────────────────────────────────────────────────────────────
+    // Justificaciones
+    // ────────────────────────────────────────────────────────────
 
     /**
      * @param  array<string, mixed>  $validated
@@ -424,76 +476,9 @@ class StudentDashboardService
         ]);
     }
 
-    private function translateDayOfWeek(string $day): string
-    {
-        return match (strtolower(trim($day))) {
-            'monday', 'lunes' => 'Lunes',
-            'tuesday', 'martes' => 'Martes',
-            'wednesday', 'miércoles', 'miercoles' => 'Miércoles',
-            'thursday', 'jueves' => 'Jueves',
-            'friday', 'viernes' => 'Viernes',
-            'saturday', 'sábado', 'sabado' => 'Sábado',
-            'sunday', 'domingo' => 'Domingo',
-            default => trim($day),
-        };
-    }
-
-    private function formatTimeShort(string $time): string
-    {
-        $trimmed = trim($time);
-        if ($trimmed === '') {
-            return '';
-        }
-
-        if (preg_match('/^(\d{2}:\d{2})(?::\d{2})?$/', $trimmed, $matches)) {
-            return $matches[1];
-        }
-
-        return $trimmed;
-    }
-
-    /**
-     * @param  array<int, array{id: int, nombre: string, estado: string}>  $periods
-     * @return array{id: int, nombre: string, estado: string}|null
-     */
-    private function resolveSelectedPeriod(array $periods, ?int $requestedPeriodId): ?array
-    {
-        if ($periods === []) {
-            return null;
-        }
-
-        if ($requestedPeriodId !== null && $requestedPeriodId > 0) {
-            foreach ($periods as $period) {
-                if ($period['id'] === $requestedPeriodId) {
-                    return $period;
-                }
-            }
-        }
-
-        foreach ($periods as $period) {
-            if ($period['estado'] === 'Active') {
-                return $period;
-            }
-        }
-
-        return $periods[0];
-    }
-
-    /**
-     * @return array{0: string, 1: string, 2: string}
-     */
-    private function resolveAttendanceStyling(int $percentage): array
-    {
-        if ($percentage >= 90) {
-            return ['bg-unefa-green', 'text-emerald-700', 'success'];
-        }
-
-        if ($percentage >= 75) {
-            return ['bg-unefa-goldDark', 'text-amber-700', 'warning'];
-        }
-
-        return ['bg-slate-500', 'text-slate-700', 'info'];
-    }
+    // ────────────────────────────────────────────────────────────
+    // Historial de asistencia (por sección)
+    // ────────────────────────────────────────────────────────────
 
     public function getSubjectAttendanceHistory(int $studentId, int $sectionId): array
     {
@@ -504,7 +489,7 @@ class StudentDashboardService
             ->isNotEmpty();
 
         if (! $isEnrolled) {
-            abort(403, 'No tienes acceso a esta materia.');
+            abort(403, StudentMessages::unauthorizedSubject());
         }
 
         $history = $this->attendanceDAO->historyByStudentAndSection($studentId, $sectionId);
@@ -538,6 +523,10 @@ class StudentDashboardService
             ];
         })->toArray();
     }
+
+    // ────────────────────────────────────────────────────────────
+    // Resumen de asistencia (endpoint móvil)
+    // ────────────────────────────────────────────────────────────
 
     public function getAttendanceOverview(int $studentId, float $solvencyThreshold = 75.0): array
     {
@@ -590,6 +579,83 @@ class StudentDashboardService
             ],
             'enrollments' => $enrollments->all(),
         ];
+    }
+
+    // ────────────────────────────────────────────────────────────
+    // Helpers privados (sin SQL, solo presentación)
+    // ────────────────────────────────────────────────────────────
+
+    private function translateDayOfWeek(string $day): string
+    {
+        return match (strtolower(trim($day))) {
+            'monday', 'lunes' => 'Lunes',
+            'tuesday', 'martes' => 'Martes',
+            'wednesday', 'miércoles', 'miercoles' => 'Miércoles',
+            'thursday', 'jueves' => 'Jueves',
+            'friday', 'viernes' => 'Viernes',
+            'saturday', 'sábado', 'sabado' => 'Sábado',
+            'sunday', 'domingo' => 'Domingo',
+            default => trim($day),
+        };
+    }
+
+    private function formatTimeShort(string $time): string
+    {
+        $trimmed = trim($time);
+        if ($trimmed === '') {
+            return '';
+        }
+
+        if (preg_match('/^(\d{2}:\d{2})(?::\d{2})?$/', $trimmed, $matches)) {
+            return $matches[1];
+        }
+
+        return $trimmed;
+    }
+
+    /**
+     * @param  array<int, array{id: int, nombre: string, estado: string}>  $periods
+     * @return array{id: int, nombre: string, estado: string}|null
+     */
+    private function resolveSelectedPeriod(array $periods, ?int $requestedPeriodId): ?array
+    {
+        if ($periods === []) {
+            return null;
+        }
+
+        if ($requestedPeriodId !== null && $requestedPeriodId > 0) {
+            foreach ($periods as $period) {
+                if ($period['id'] === $requestedPeriodId) {
+                    return $period;
+                }
+            }
+
+            return null;
+        }
+
+        foreach ($periods as $period) {
+            if ($period['estado'] === 'Active') {
+                return $period;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: string}
+     */
+    private function resolveAttendanceStyling(int $percentage): array
+    {
+        if ($percentage >= 90) {
+            return ['bg-unefa-green', 'text-emerald-700', 'success'];
+        }
+
+        if ($percentage >= 75) {
+            return ['bg-unefa-goldDark', 'text-amber-700', 'warning'];
+        }
+
+        return ['bg-slate-500', 'text-slate-700', 'info'];
     }
 
     private function formatSemesterOrdinal(int $semester): string

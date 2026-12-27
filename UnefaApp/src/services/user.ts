@@ -1,4 +1,3 @@
-// src/services/user.ts
 import { apiRequest } from './api';
 import { getToken } from './tokenStorage';
 
