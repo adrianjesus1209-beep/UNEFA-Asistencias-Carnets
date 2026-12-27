@@ -2,21 +2,31 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
+        $useUnsigned = true;
+
+        if (DB::getDriverName() === 'mysql') {
+            $column = DB::selectOne("SHOW COLUMNS FROM career LIKE 'id'");
+            if ($column && isset($column->Type) && !str_contains(strtolower((string) $column->Type), 'unsigned')) {
+                $useUnsigned = false;
+            }
+        }
+
         if (!Schema::hasTable('career_academic_period')) {
-            Schema::create('career_academic_period', function (Blueprint $table) {
+            Schema::create('career_academic_period', function (Blueprint $table) use ($useUnsigned) {
                 $table->id();
-                $table->unsignedInteger('career_id');
-                $table->unsignedInteger('academic_period_id');
+                $useUnsigned ? $table->unsignedInteger('career_id') : $table->integer('career_id');
+                $useUnsigned ? $table->unsignedInteger('academic_period_id') : $table->integer('academic_period_id');
                 $table->enum('status', ['Active', 'Finished'])->default('Active');
                 $table->timestamp('started_at')->nullable();
                 $table->timestamp('finished_at')->nullable();
-                $table->unsignedInteger('updated_by_id')->nullable();
+                $useUnsigned ? $table->unsignedInteger('updated_by_id')->nullable() : $table->integer('updated_by_id')->nullable();
                 $table->timestamps();
 
                 $table->unique(['career_id', 'academic_period_id'], 'uq_career_period');
@@ -28,10 +38,10 @@ return new class extends Migration
         }
 
         if (!Schema::hasTable('career_coordinator')) {
-            Schema::create('career_coordinator', function (Blueprint $table) {
+            Schema::create('career_coordinator', function (Blueprint $table) use ($useUnsigned) {
                 $table->id();
-                $table->unsignedInteger('career_id');
-                $table->unsignedInteger('coordinator_id');
+                $useUnsigned ? $table->unsignedInteger('career_id') : $table->integer('career_id');
+                $useUnsigned ? $table->unsignedInteger('coordinator_id') : $table->integer('coordinator_id');
                 $table->boolean('is_active')->default(true);
                 $table->timestamps();
 

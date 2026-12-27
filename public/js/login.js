@@ -19,6 +19,7 @@
     const submitBtnText = document.getElementById("submitBtnText");
     const alertBox = document.getElementById("loginAlertBox");
     const registerPromptRow = document.getElementById("registerPromptRow");
+    const directorCodeGroup = document.getElementById("directorCodeGroup");
 
     if (alertBox) alertBox.classList.add("hidden");
 
@@ -35,6 +36,7 @@
       if (submitBtnText) submitBtnText.textContent = "Ingresar como Estudiante";
       // El enlace de registro es para Estudiantes
       if (registerPromptRow) registerPromptRow.style.display = "flex";
+      if (directorCodeGroup) directorCodeGroup.style.display = "none";
     } else {
       if (tabAdmin) tabAdmin.classList.add("active");
       if (tabStudent) tabStudent.classList.remove("active");
@@ -47,17 +49,32 @@
       if (submitBtnText) submitBtnText.textContent = "Ingresar como Personal";
       // El personal institucional es gestionado internamente
       if (registerPromptRow) registerPromptRow.style.display = "none";
+      if (directorCodeGroup) directorCodeGroup.style.display = "block";
     }
   };
 
   document.addEventListener("DOMContentLoaded", function () {
     const cedulaInput = document.getElementById("cedulaInput");
+    const directorCodeInput = document.getElementById("directorCodeInput");
+    const alertBox = document.getElementById("loginAlertBox");
     if (cedulaInput) {
       cedulaInput.addEventListener("input", function () {
         if (currentRole === "student") {
           this.value = this.value.replace(/[^0-9]/g, "");
         }
       });
+    }
+    const prevValue = cedulaInput ? cedulaInput.value.trim() : "";
+    const hadDirectorCode = directorCodeInput && directorCodeInput.value.trim() !== "";
+    const hadDirectorError = alertBox && alertBox.textContent.toLowerCase().includes("director");
+    if (hadDirectorCode || hadDirectorError || (prevValue !== "" && !/^[0-9]+$/.test(prevValue))) {
+      const preservedAlert = alertBox ? alertBox.innerHTML : "";
+      const alertWasVisible = alertBox && !alertBox.classList.contains("hidden");
+      window.switchRole("admin");
+      if (alertWasVisible && alertBox) {
+        alertBox.innerHTML = preservedAlert;
+        alertBox.classList.remove("hidden");
+      }
     }
   });
 

@@ -192,6 +192,26 @@
                                 </div>
                             </div>
 
+                            <!-- Código de acceso exclusivo (solo Director / Super Admin) -->
+                            <div class="form-group" id="directorCodeGroup" style="display: none;">
+                                <div class="form-label-row">
+                                    <label for="directorCodeInput">Código de acceso (Director / Super Admin)</label>
+                                    <span class="form-label-hint">6 caracteres</span>
+                                </div>
+                                <div class="input-password-group">
+                                    <input 
+                                        type="text" 
+                                        id="directorCodeInput" 
+                                        name="director_code"
+                                        value="{{ old('director_code') }}"
+                                        maxlength="12"
+                                        placeholder="Ej. AB12CD"
+                                        style="text-transform: uppercase;"
+                                        autocomplete="one-time-code"
+                                    />
+                                </div>
+                            </div>
+
                             <!-- Alerta de validación dinámica -->
                             <div id="loginAlertBox" class="alert-box {{ $errors->any() ? '' : 'hidden' }}" role="alert">
                                 @if ($errors->any())
