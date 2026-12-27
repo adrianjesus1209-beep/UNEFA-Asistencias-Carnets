@@ -3,12 +3,83 @@ import React, { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { UnefaColors } from '@/constants/theme';
 import { MetricsGrid } from './MetricsGrid';
-import { SupervisionBarChart } from './SupervisionBarChart';
-import {
-  SUPERVISION_METRICS,
-  getSupervisionSeries,
-  SupervisionMetricId,
-} from '@/constants/coordinator';
+
+export type SupervisionMetricId = 'estudiantes' | 'asistencia' | 'actas';
+
+interface SupervisionMetricOption {
+  id: SupervisionMetricId;
+  label: string;
+  color: string;
+}
+
+interface SupervisionSeriesPoint {
+  section: string;
+  value: number;
+  max: number;
+  detail: string;
+}
+
+const SUPERVISION_METRICS: SupervisionMetricOption[] = [
+  { id: 'estudiantes', label: 'Matrícula', color: UnefaColors.blue },
+  { id: 'asistencia', label: 'Asistencia', color: UnefaColors.green },
+  { id: 'actas', label: 'Actas', color: '#b45309' },
+];
+
+function getSupervisionSeries(metricId: SupervisionMetricId): SupervisionSeriesPoint[] {
+  if (metricId === 'asistencia') {
+    return [
+      { section: '07S-2611-D1', value: 95, max: 100, detail: '95% asistencia' },
+      { section: '07S-2612-D1', value: 91, max: 100, detail: '91% asistencia' },
+      { section: '08S-2611-N1', value: 94, max: 100, detail: '94% asistencia' },
+    ];
+  }
+
+  if (metricId === 'actas') {
+    return [
+      { section: '07S-2611-D1', value: 6, max: 8, detail: '6/8 actas' },
+      { section: '07S-2612-D1', value: 7, max: 8, detail: '7/8 actas' },
+      { section: '08S-2611-N1', value: 5, max: 8, detail: '5/8 actas' },
+    ];
+  }
+
+  return [
+    { section: '07S-2611-D1', value: 28, max: 35, detail: '28 estudiantes' },
+    { section: '07S-2612-D1', value: 31, max: 35, detail: '31 estudiantes' },
+    { section: '08S-2611-N1', value: 25, max: 35, detail: '25 estudiantes' },
+  ];
+}
+
+function SupervisionBarChart({
+  data,
+  color,
+}: {
+  data: SupervisionSeriesPoint[];
+  color: string;
+}) {
+  return (
+    <View className="gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+      {data.map((item) => {
+        const safeMax = item.max > 0 ? item.max : 1;
+        const pct = Math.max(0, Math.min(100, (item.value / safeMax) * 100));
+
+        return (
+          <View key={item.section} className="gap-1">
+            <View className="flex-row items-center justify-between">
+              <Text className="text-[11px] font-bold text-slate-700">{item.section}</Text>
+              <Text className="text-[11px] font-black text-slate-800">{item.value}</Text>
+            </View>
+            <View className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+              <View
+                className="h-full rounded-full"
+                style={{ width: `${pct}%`, backgroundColor: color }}
+              />
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 
 export function CoordinadorDashboard() {
   const [metricId, setMetricId] = useState<SupervisionMetricId>('estudiantes');

@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { GraduationCap, Users } from 'lucide-react-native';
+import { Users } from 'lucide-react-native';
 import { UnefaColors } from '@/constants/theme';
 import { Header } from '@/components/Header';
 import { BottomNav } from '@/components/BottomNav';
@@ -62,7 +62,6 @@ export default function LoginScreen() {
     }
 
     setIsLoading(true);
-    const role = activeTab === 'estudiante' ? 'estudiante' : staffRole;
 
     try {
       const loginInput = `${nacionalidad}${cedula.trim()}`;

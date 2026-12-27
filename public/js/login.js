@@ -27,21 +27,39 @@
       if (tabAdmin) tabAdmin.classList.remove("active");
       if (identifierLabelText) identifierLabelText.textContent = "Cédula de Identidad";
       if (identifierHint) identifierHint.textContent = "Estudiantes";
-      if (cedulaInput) cedulaInput.placeholder = "27450892";
+      if (cedulaInput) {
+        cedulaInput.placeholder = "27450892";
+        cedulaInput.inputMode = "numeric";
+        cedulaInput.value = cedulaInput.value.replace(/[^0-9]/g, "");
+      }
       if (submitBtnText) submitBtnText.textContent = "Ingresar como Estudiante";
       // El enlace de registro es para Estudiantes
       if (registerPromptRow) registerPromptRow.style.display = "flex";
     } else {
       if (tabAdmin) tabAdmin.classList.add("active");
       if (tabStudent) tabStudent.classList.remove("active");
-      if (identifierLabelText) identifierLabelText.textContent = "Cédula de Identidad";
+      if (identifierLabelText) identifierLabelText.textContent = "Cédula o Usuario";
       if (identifierHint) identifierHint.textContent = "Personal Docente / Administrativo";
-      if (cedulaInput) cedulaInput.placeholder = "14230890";
+      if (cedulaInput) {
+        cedulaInput.placeholder = "00000000 o admin";
+        cedulaInput.inputMode = "text";
+      }
       if (submitBtnText) submitBtnText.textContent = "Ingresar como Personal";
       // El personal institucional es gestionado internamente
       if (registerPromptRow) registerPromptRow.style.display = "none";
     }
   };
+
+  document.addEventListener("DOMContentLoaded", function () {
+    const cedulaInput = document.getElementById("cedulaInput");
+    if (cedulaInput) {
+      cedulaInput.addEventListener("input", function () {
+        if (currentRole === "student") {
+          this.value = this.value.replace(/[^0-9]/g, "");
+        }
+      });
+    }
+  });
 
   window.togglePasswordVisibility = function () {
     const passwordInput = document.getElementById("passwordInput");
@@ -66,34 +84,47 @@
     }
   };
 
-  window.handleLogin = function () {
+  window.handleLogin = function (event) {
+    if (event) event.preventDefault();
+
     const form = document.getElementById("loginForm");
     const docType = document.getElementById("docType");
     const cedulaInput = document.getElementById("cedulaInput");
+    const loginIdentifierInput = document.getElementById("loginIdentifierInput");
     const passwordInput = document.getElementById("passwordInput");
     const alertBox = document.getElementById("loginAlertBox");
     const submitBtn = document.getElementById("submitBtn");
 
-    const cedula = cedulaInput ? cedulaInput.value.trim() : "";
+    const rawIdentifier = cedulaInput ? cedulaInput.value.trim() : "";
     const pass = passwordInput ? passwordInput.value.trim() : "";
     const nationality = docType ? docType.value : "V";
 
-    if (!cedula || !pass) {
+    if (!rawIdentifier || !pass) {
       if (alertBox) {
         alertBox.innerHTML =
-          "<strong>Error de autenticación:</strong> Ingrese su número de cédula y contraseña institucional.";
+          "<strong>Error de autenticación:</strong> Ingrese su identificador y contraseña institucional.";
         alertBox.classList.remove("hidden");
       }
-      return;
+      return false;
     }
 
-    if (cedula.length < 6) {
+    const isNumericOnly = /^[0-9]+$/.test(rawIdentifier);
+    if (currentRole === "student" && (!isNumericOnly || rawIdentifier.length < 6)) {
       if (alertBox) {
         alertBox.innerHTML =
           "<strong>Error de documento:</strong> El número de cédula debe tener al menos 6 dígitos.";
         alertBox.classList.remove("hidden");
       }
-      return;
+      return false;
+    }
+
+    if (currentRole !== "student" && rawIdentifier.length < 3) {
+      if (alertBox) {
+        alertBox.innerHTML =
+          "<strong>Error de acceso:</strong> Ingrese una cédula, usuario o correo válido.";
+        alertBox.classList.remove("hidden");
+      }
+      return false;
     }
 
     if (pass.length < 6) {
@@ -102,31 +133,24 @@
           "<strong>Error de seguridad:</strong> La contraseña debe tener al menos 6 caracteres.";
         alertBox.classList.remove("hidden");
       }
-      return;
+      return false;
     }
 
     if (alertBox) alertBox.classList.add("hidden");
 
-    const originalContent = submitBtn ? submitBtn.innerHTML : "";
+    if (loginIdentifierInput) {
+      loginIdentifierInput.value = isNumericOnly ? `${nationality}${rawIdentifier}` : rawIdentifier;
+    }
+
     if (submitBtn) {
       submitBtn.disabled = true;
       submitBtn.innerHTML = "<span>Validando credenciales...</span>";
     }
 
-    setTimeout(() => {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = originalContent;
-      }
+    if (form) {
+      form.submit();
+    }
 
-      const destEstudiante = form ? form.getAttribute("data-destino-estudiante") : "/dashboard/estudiante";
-      const destPersonal = form ? form.getAttribute("data-destino-personal") : "/dashboard/profesor";
-
-      if (currentRole === "student") {
-        window.location.href = destEstudiante || "/dashboard/estudiante";
-      } else {
-        window.location.href = destPersonal || "/dashboard/profesor";
-      }
-    }, 600);
+    return true;
   };
 })();

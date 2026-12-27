@@ -1,7 +1,7 @@
 // src/context/AuthContext.tsx
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { RealUser, getMe } from '@/services/user';
-import { getToken, clearAuth } from '@/services/tokenStorage';
+import { getToken, getUser, saveUser, clearAuth } from '@/services/tokenStorage';
 import { logout as apiLogout } from '@/services/auth';
 import { useRouter } from 'expo-router';
 
@@ -22,10 +22,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshUser = async () => {
     try {
       const userData = await getMe();
-      setUser(userData);
-    } catch {
-      await clearAuth();
-      setUser(null);
+      if (userData) {
+        setUser(userData);
+        await saveUser({
+          id: userData.id,
+          username: userData.username,
+          email: userData.email,
+          role:
+            userData.roles?.find((r) => r.pivot?.is_active === 1)?.role_name ??
+            userData.roles?.[0]?.role_name ??
+            'estudiante',
+          profile: userData.profile
+            ? {
+                first_name: userData.profile.first_name,
+                last_name: userData.profile.last_name,
+                id_number: userData.profile.id_number,
+                id_type: userData.profile.id_type,
+              }
+            : undefined,
+        });
+      }
+    } catch (error: any) {
+      const status = error?.status ?? error?.response?.status;
+      if (status === 401 || status === 403) {
+        await clearAuth();
+        setUser(null);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -45,15 +67,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let isMounted = true;
 
     async function loadInitialData() {
-      const token = await getToken();
+      const [token, cachedUser] = await Promise.all([getToken(), getUser()]);
       if (!isMounted) return;
 
-      if (token) {
-        await refreshUser();
-      } else {
+      if (!token) {
         setUser(null);
         setIsLoading(false);
+        return;
       }
+
+      if (cachedUser) {
+        setUser((prev) => prev ?? (cachedUser as unknown as RealUser));
+        setIsLoading(false);
+      }
+
+      await refreshUser();
     }
 
     loadInitialData();

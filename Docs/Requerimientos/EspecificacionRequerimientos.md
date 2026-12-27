@@ -2,7 +2,7 @@
 ## Sistema de Asistencias y Carnetización Digital UNEFA
 
 ### OBJETIVO DEL SISTEMA
-**Objetivo General:** Desarrollar una solución integral para la gestión académica, carnetización digital con código QR único y permanente para el control de asistencia estudiantil y docente de la UNEFA, accesible tanto a través de un portal web institucional desarrollado en **Laravel 11 con vistas Blade** como de una aplicación móvil nativa en **Expo React Native**, bajo estándares rigurosos de seguridad informática, normalización de datos en Tercera Forma Normal (3FN), arquitectura basada en las directrices del 21/11/2026 y ergonomía visual.
+**Objetivo General:** Desarrollar una solución integral para la gestión académica, carnetización digital con código QR único y permanente para el control de asistencia estudiantil y docente de la UNEFA, accesible tanto a través de un portal web institucional desarrollado en **Laravel 12 con vistas Blade y Tailwind CSS** como de una aplicación móvil nativa en **Expo React Native**, bajo estándares rigurosos de seguridad informática, normalización de datos en Tercera Forma Normal (3FN), arquitectura actualizada con los cambios ocurridos en la fecha 03/12/2026 y ergonomía visual.
 
 ---
 
@@ -55,7 +55,7 @@ El sistema se estructura en 5 roles jerárquicos con permisos claramente delimit
 - **Clave Secundaria Única:** PIN de seguridad cifrado (`security_pin_hash`) en `user_account` requerido al Director para autorizar cambios sensibles (asignar coordinadores, validar periodos).
 - **Protección contra ataques:** Bloqueo por fuerza bruta tras 5 intentos fallidos en una ventana de 15 minutos registrado en `failed_attempt`. Tokens CSRF obligatorios provistos por Laravel en todos los formularios POST de Blade. Cierre automático de sesión por inactividad tras 15 minutos.
 - **Preguntas de Seguridad:** Validación estricta que admite obligatoriamente entre 4 y 16 caracteres de respuesta (mínimo 4, máximo 16). La regla se valida en el formulario y en el servidor antes de aplicar el algoritmo de hash Bcrypt.
-- **Manejo para la App Móvil:** Autenticación mediante tokens de sesión segura enviados en la cabecera HTTP `Authorization: Bearer` consumiendo la API REST de Laravel 11.
+- **Manejo para la App Móvil:** Autenticación mediante tokens **Laravel Sanctum** (vigencia de 12 horas) enviados en la cabecera HTTP `Authorization: Bearer` consumiendo la API REST `/api/v1` de Laravel 12.
 - **Registro Convencional de Usuarios:** Creación institucional directa de cuenta universitaria con selección de programa académico, datos civiles y carga de recaudos, reemplazando el esquema de preinscripción CINU. Asignación inmediata del `qr_token` permanente en `user_account`.
 
 ### MÓDULO 2: CARNETIZACIÓN DIGITAL (WEB Y APP)
@@ -120,7 +120,7 @@ El módulo opera mediante el **código QR único y permanente** de cada usuario 
 - Escáner QR rápido con cámara del teléfono para registrar asistencia en aula.
 - Vista de horarios y materias inscritas, reflejando el estado de materias arrastradas y avisos de bloqueo.
 
-### DEPARTAMENTO DE BACKEND (Laravel 11 PHP y API REST)
+### DEPARTAMENTO DE BACKEND (Laravel 12 PHP y API REST `/api/v1`)
 
 **1. Rutas y Controladores:**
 - Atender peticiones web mediante rutas en `routes/web.php` resolviendo vistas Blade y exponer endpoints JSON en `routes/api.php` para la app móvil.
@@ -137,22 +137,32 @@ El módulo opera mediante el **código QR único y permanente** de cada usuario 
 **4. Inicio de Sesión por Roles:**
 - Procesar inicio de sesión diferenciando el canal de acceso (Estudiante o Personal), derivando los roles activos de `user_role` y solicitando 2FA en caso de rol Director.
 
-**5. Endpoints Principales requeridos:**
+**5. Endpoints Principales (`/api/v1`):**
 
-| Método | Endpoint | Descripción |
-| :--- | :--- | :--- |
-| **POST** | `/api/auth/login` | Validar credenciales con separación de canal (Estudiante/Personal) y devolver token Bearer + perfil. |
-| **POST** | `/api/auth/verify-2fa` | Verifica el código OTP de 6 dígitos enviado al correo del Director para completar el inicio de sesión. |
-| **POST** | `/api/auth/register` | Registro de nueva cuenta universitaria convencional con asignación de `qr_token` permanente. |
-| **PUT** | `/api/users/security-pin` | Actualiza la Clave Secundaria Única del Director (o restablecida por el Superadmin). |
-| **GET** | `/api/credentials/my-cards` | Obtener listado de carnets emitidos para los roles activos del usuario. |
-| **GET** | `/api/student/id-card` | Obtener datos completos y token QR permanente para renderizar el carnet oficial. |
-| **POST** | `/api/attendance/sessions` | Docente abre sesión de clase semanal (`week_number`, tolerancia) en `class_session`. |
-| **POST** | `/api/attendance/scan` | Registrar asistencia en clase escaneando el QR permanente del carnet del estudiante. |
-| **POST** | `/api/attendance/manual` | Asentar o justificar asistencia manualmente por parte del docente con observaciones. |
-| **GET** | `/api/attendance/history` | Lista y porcentaje de asistencias acumuladas por materia y sección. |
-| **GET** | `/api/reports/attendance-pdf` | Descarga del acta oficial de asistencia del corte en formato PDF. |
-| **GET** | `/api/reports/attendance-pdf` | Descarga del acta oficial de asistencia del período en formato PDF. |
+| Método | Endpoint | Estado | Descripción |
+| :--- | :--- | :---: | :--- |
+| **GET** | `/api/v1/health` | Implementado | Verificación de disponibilidad de la API (`ok`, `version: 1.0.0`). |
+| **POST** | `/api/v1/auth/login` | Implementado | Validar credenciales (cédula, correo o usuario), aplicar bloqueo (5 intentos / 15 min) y devolver token Bearer Sanctum (TTL 12h). |
+| **POST** | `/api/v1/auth/logout` | Implementado | Revocar token Bearer actual y registrar `API_LOGOUT` en `audit_log`. |
+| **POST** | `/api/v1/auth/change-password` | Implementado | Actualizar contraseña validando clave actual (`PasswordController@update`). |
+| **GET** | `/api/v1/me` | Implementado | Perfil, carrera y roles activos; incluye datos móviles si el rol es Estudiante. |
+| **GET** | `/api/v1/user` / `/api/v1/ping` | Implementado | Datos del usuario autenticado y verificación de validez del token. |
+| **POST** | `/api/v1/student/carnet-photo` | Implementado | Subida y rotación de fotografía de carnet (`public` disk). |
+| **GET** | `/api/v1/student/attendances` | Implementado | Resumen de asistencias del estudiante autenticado. |
+| **GET** | `/api/v1/student/sections/{sectionId}/attendance` | Implementado | Historial detallado de asistencia por sección. |
+| **GET** | `/api/v1/teacher/courses` | Implementado | Secciones asignadas al docente, estudiantes inscritos y sesiones. |
+| **POST** | `/api/v1/teacher/attendance` | Implementado | Registrar asistencia `QR` o `Manual` en sesión activa o autoabierta. |
+| **GET** | `/api/v1/director/dashboard` | Implementado | Métricas globales, carreras y accesos QR para Director. |
+| **GET** | `/api/v1/director/audit-logs` | Implementado | Consulta paginada y filtrada de `audit_log`. |
+| **POST** | `/api/v1/director/coordinators` | Implementado | Alta de coordinador (`status = Approved`, `qr_token` SHA-256). |
+| **POST** | `/api/v1/director/coordinators/{id}/activate` / `deactivate` | Implementado | Activación o desactivación de coordinador. |
+| **POST** | `/api/v1/director/careers` | Implementado | Creación de carrera y asignación opcional de coordinador. |
+| **POST** | `/api/v1/director/careers/assign-coordinator` | Implementado | Asignar o remover coordinador de una carrera. |
+| **POST** | `/api/v1/auth/verify-2fa` | Pendiente | Verificación de código OTP de 6 dígitos enviado al correo del Director. |
+| **POST** | `/api/v1/auth/register` | Pendiente | Registro vía API móvil (disponible vía web en `POST /registro`). |
+| **PUT** | `/api/v1/users/security-pin` | Pendiente | Actualización de Clave Secundaria Única del Director. |
+| **GET** | `/api/v1/credentials/my-cards` / `/api/v1/student/id-card` | Pendiente | Listado de carnets multi-rol y datos del carnet digital. |
+| **GET** | `/api/v1/reports/attendance-pdf` | Pendiente | Descarga del acta oficial de asistencia del período en formato PDF. |
 ### DEPARTAMENTO DE BASE DE DATOS
 1. Mantener y administrar el esquema relacional normalizado en 3FN estructurado en 22 tablas en las migraciones de Laravel (`database/migrations/`).
 2. Garantizar que `user_account.qr_token` permanezca como identificador único y permanente por usuario, sin tablas auxiliares de QR temporal.
@@ -162,6 +172,6 @@ El módulo opera mediante el **código QR único y permanente** de cada usuario 
 6. Mantener sincronizado el script DDL maestro [database/schema.sql](../../database/schema.sql) y el seeder inicial idempotente [UnefaInitialDataSeeder.php](../../database/seeders/UnefaInitialDataSeeder.php).
 
 ### DEPARTAMENTO DE DOCUMENTACIÓN
-1. Mantener este documento y la [documentación de base de datos](../Base%20de%20datos/documentacion-base-de-datos.md) sincronizados con la rama `develop` y las directrices del 21/11/2026.
+1. Mantener este documento y la [documentación técnica de base de datos](../Base%20de%20datos/EspecificacionTecnicaDB.md) sincronizados con la rama `develop` y los cambios ocurridos en la fecha 03/12/2026.
 2. Elaborar y actualizar los diagramas de casos de uso y entidad-relación reflejando el QR permanente, múltiples carnets y el bloqueo por materias arrastradas.
 3. Consignar manuales de usuario y evidencias técnicas requeridas.

@@ -26,14 +26,14 @@ class RegisterRequest extends FormRequest
             'apellidos'    => Sanitizer::letters((string) $this->input('apellidos')),
             'email'        => strtolower(trim((string) $this->input('email'))),
             'carrera'      => Sanitizer::clean((string) $this->input('carrera')),
-            'municipio'    => Sanitizer::clean((string) $this->input('municipio')),
-            'direccion'    => Sanitizer::clean((string) $this->input('direccion')),
-            'estado'       => Sanitizer::clean((string) $this->input('estado')),
-            'sede'         => Sanitizer::clean((string) $this->input('sede')),
+            'municipio'    => Sanitizer::clean((string) $this->input('municipio', 'Guacara')),
+            'direccion'    => Sanitizer::clean((string) $this->input('direccion', 'Núcleo Carabobo - Extensión Guacara')),
+            'estado'       => Sanitizer::clean((string) $this->input('estado', 'Carabobo')),
+            'sede'         => Sanitizer::clean((string) $this->input('sede', 'Guacara')),
             'nivel'        => Sanitizer::clean((string) $this->input('nivel')),
             'turno'        => Sanitizer::clean((string) $this->input('turno')),
-            'condicion'    => Sanitizer::clean((string) $this->input('condicion')),
-            'promedio'     => trim((string) $this->input('promedio')),
+            'condicion'    => Sanitizer::clean((string) $this->input('condicion', 'Regular')),
+            'promedio'     => $this->filled('promedio') ? trim((string) $this->input('promedio')) : '15',
         ]);
     }
 
@@ -49,14 +49,14 @@ class RegisterRequest extends FormRequest
             'password'              => ['required', 'string', 'min:8', 'max:16', 'same:password_confirmation', 'regex:' . self::REGEX_CLAVE],
             'password_confirmation' => ['required'],
             'carrera'               => ['required', 'string', 'max:100'],
-            'municipio'             => ['required', 'string', 'max:100'],
-            'direccion'             => ['required', 'string', 'max:255'],
-            'estado'                => ['required', 'string', 'max:100'],
-            'sede'                  => ['required', 'string', 'max:100'],
+            'municipio'             => ['nullable', 'string', 'max:100'],
+            'direccion'             => ['nullable', 'string', 'max:255'],
+            'estado'                => ['nullable', 'string', 'max:100'],
+            'sede'                  => ['nullable', 'string', 'max:100'],
             'nivel'                 => ['required', 'string', 'max:50'],
             'turno'                 => ['required', 'string', 'max:50'],
-            'condicion'             => ['required', 'string', 'max:100'],
-            'promedio'              => ['required', 'numeric', 'min:1', 'max:20'],
+            'condicion'             => ['nullable', 'string', 'max:100'],
+            'promedio'              => ['nullable', 'numeric', 'min:1', 'max:20'],
         ];
     }
 

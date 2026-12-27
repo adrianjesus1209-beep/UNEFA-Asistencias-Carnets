@@ -5,8 +5,8 @@
 > **Metadatos del Documento:**
 > - **Versión Actual:** `2.1.2` (Consolidada y Verificada).
 > - **Rama de Integración:** `develop`.
-> - **Motor / Framework:** Laravel 12 (Eloquent Migrations & Schema Builder) / MySQL 8.0+ & MariaDB 10.4+.
-> - **Total de Tablas:** 22 tablas normalizadas en Tercera Forma Normal (3FN).
+> - **Motor / Framework:** Laravel 12 (Eloquent Migrations & Schema Builder + Sanctum 4) / MySQL 8.0+ & MariaDB 10.4+.
+> - **Total de Tablas:** 22 tablas de dominio normalizadas en Tercera Forma Normal (3FN) + 1 tabla de infraestructura Sanctum (`personal_access_tokens`).
 
 ---
 
@@ -104,9 +104,9 @@ erDiagram
 
 ---
 
-## Arquitectura por Módulos (22 Tablas)
+## Arquitectura por Módulos (22 Tablas de Dominio + Infraestructura Sanctum)
 
-El modelo de datos se organiza en **5 módulos funcionales**, correspondientes a las 5 migraciones Laravel del proyecto:
+El modelo de datos se organiza en **5 módulos funcionales** (22 tablas de dominio en 3FN), más una **6ta migración de infraestructura** para tokens Bearer de Laravel Sanctum (`personal_access_tokens`):
 
 | # | Módulo Funcional | Tablas | Archivo de Migración Laravel |
 |---|---|:---:|---|
@@ -115,6 +115,7 @@ El modelo de datos se organiza en **5 módulos funcionales**, correspondientes a
 | 3 | Secciones, Docentes e Inscripciones | 3 | `2026_11_20_000003_create_enrollment_and_section_tables.php` |
 | 4 | Sesiones y Control de Asistencias | 2 | `2026_11_20_000004_create_attendance_tables.php` |
 | 5 | Auditoría y Seguridad Perimetral | 2 | `2026_11_20_000005_create_audit_tables.php` |
+| 6 | Tokens API Móvil (Sanctum) | 1 | `2026_11_24_100807_create_personal_access_tokens_table.php` |
 
 ---
 
@@ -682,7 +683,15 @@ Los datos iniciales del sistema se administran mediante seeders de Laravel ubica
 
 ## Reglas de Negocio y Controles Delegados al Backend
 
-En esta sección se documentan las reglas de negocio institucionales y los mecanismos de control cuya validación e integridad se encuentran deliberadamente delegados a la capa de aplicación y lógica de backend (Laravel 12). Este enfoque mantiene un esquema de base de datos ágil, escalable y con alto rendimiento transaccional, transfiriendo las validaciones complejas a la capa de servicios, observadores y peticiones de formulario:
+En esta sección se documentan las reglas de negocio institucionales y los mecanismos de control cuya validación e integridad se encuentran deliberadamente delegados a la capa de aplicación y lógica de backend (Laravel 12). Este enfoque mantiene un esquema de base de datos ágil, escalable y con alto rendimiento transaccional, transfiriendo las validaciones complejas a la capa de servicios, DAOs y peticiones de formulario:
+
+> [!NOTE]
+> **Arquitectura Real Implementada en `origin/Backend`:**  
+> En lugar de Observers (`SectionEnrollmentObserver`) y Global Scopes, la implementación actual en `origin/Backend` utiliza el patrón **DAO + Services** (`app/DAO/` con 13 interfaces y repositorios Eloquent enlazados en `AppServiceProvider`, más `AuthService`, `DirectorDashboardService`, `StudentDashboardService` y `TeacherController`).  
+> **Alertas de sincronización Modelo ↔ Migración detectadas:**  
+> - `UserAccount` y `UserAccountDAO` referencian columnas `security_token_hash`, `security_token_prefix`, `security_token_rotated_at` y `security_token_revoked_at` que no existen en `user_account`.  
+> - `AcademicPeriod` (`period_code`, `updated_at`), `Subject` (`$timestamps = true`) y `Section` (`$timestamps = true`) presentan diferencias frente a las columnas de las migraciones.  
+> - `TeacherSubjectDAO` referencia `App\Models\TeacherSubject` (modelo aún no creado).
 
 ### RNB-01: Sincronización Reactiva de Materias Arrastradas (`section_enrollment` ↔ `profile`)
 - **Regla de Negocio:** El campo `is_dragged` en `section_enrollment` registra a nivel atómico qué materia específica está cursando un estudiante en condición de repitencia o arrastre. Por su parte, `has_dragged_subjects` en `profile` actúa como semáforo booleano de lectura rápida para agilizar las consultas de inscripción.

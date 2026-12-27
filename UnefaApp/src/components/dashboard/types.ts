@@ -80,24 +80,28 @@ export function buildRealRoleConfig(role: EntityRole, user: RealUser | null): Ro
   }
 
   const profile = user.profile;
-  const fullName = [
-    profile.first_name,
-    profile.middle_name,
-    profile.last_name,
-    profile.second_last_name,
-  ]
-    .filter(Boolean)
-    .join(' ') || user.username;
+  const fullName =
+    [
+      profile.first_name,
+      profile.middle_name,
+      profile.last_name,
+      profile.second_last_name,
+    ]
+      .filter(Boolean)
+      .join(' ') || user.username;
 
   const cedula = profile.id_number
     ? `${profile.id_type || 'V'}-${profile.id_number}`
     : '';
 
   const careerName = profile.career?.career_name || '';
-  const semester = profile.current_semester ? ` · ${profile.current_semester}º Semestre` : '';
-  const department = role === 'estudiante'
-    ? `${careerName}${semester}`.trim()
-    : (profile.job_title || careerName);
+  const semester = profile.current_semester
+    ? ` · ${profile.current_semester}º Semestre`
+    : '';
+  const department =
+    role === 'estudiante'
+      ? `${careerName}${semester}`.trim()
+      : profile.job_title || careerName;
 
   const activeRoleObj = Array.isArray(user.roles)
     ? user.roles.find((r) => r.pivot?.is_active === 1) ?? user.roles[0]

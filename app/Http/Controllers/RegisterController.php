@@ -35,14 +35,14 @@ class RegisterController extends Controller
         $email        = $data['email'];
         $password     = $data['password'];
         $carrera      = $data['carrera'];
-        $municipio    = $data['municipio'];
-        $direccion    = $data['direccion'];
-        $estado       = $data['estado'];
-        $sede         = $data['sede'];
+        $municipio    = $data['municipio'] ?: 'Guacara';
+        $direccion    = $data['direccion'] ?: 'Núcleo Carabobo - Extensión Guacara';
+        $estado       = $data['estado'] ?: 'Carabobo';
+        $sede         = $data['sede'] ?: 'Guacara';
         $nivel        = $data['nivel'];
         $turno        = $data['turno'];
-        $condicion    = $data['condicion'];
-        $promedio     = $data['promedio'];
+        $condicion    = $data['condicion'] ?: 'Regular';
+        $promedio     = $data['promedio'] ?: '15';
 
         // 2) Resolver carrera (vía DAO)
         $careerId = $this->careerDAO->findIdByCodeOrName($carrera)

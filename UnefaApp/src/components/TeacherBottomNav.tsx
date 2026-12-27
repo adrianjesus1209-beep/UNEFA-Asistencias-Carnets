@@ -1,10 +1,11 @@
+/** Tab bar del docente: Clase activa con pill teal, Actas y Perfil. */
 import React from 'react';
 import { View, Text, Pressable, Platform, StyleSheet } from 'react-native';
 import { Radio, FileText, User } from 'lucide-react-native';
 
 export type TeacherTab = 'inicio' | 'clase' | 'actas' | 'perfil';
 
-interface TeacherBottomNavProps {
+export interface TeacherBottomNavProps {
   activeTab?: TeacherTab;
   onPressInicio?: () => void;
   onPressClase?: () => void;

@@ -129,12 +129,14 @@
                             class="login-form" 
                             id="loginForm" 
                             method="POST" 
-                            action="#" 
-                            onsubmit="event.preventDefault(); handleLogin();" 
+                            action="{{ route('login.post') }}" 
+                            onsubmit="return handleLogin(event);" 
                             novalidate 
                             data-destino-estudiante="{{ route('dashboard', ['rol' => 'estudiante']) }}" 
                             data-destino-personal="{{ route('dashboard', ['rol' => 'profesor']) }}"
                         >
+                            @csrf
+                            <input type="hidden" id="loginIdentifierInput" name="login" value="{{ old('login') }}" />
                             
                             <!-- Input Cédula de Identidad -->
                             <div class="form-group">
@@ -144,18 +146,17 @@
                                 </div>
                                 <div class="input-cedula-group">
                                     <select id="docType" name="nacionalidad" aria-label="Nacionalidad del documento">
-                                        <option value="V">V-</option>
-                                        <option value="E">E-</option>
+                                        <option value="V" @selected(old('nacionalidad', 'V') === 'V')>V-</option>
+                                        <option value="E" @selected(old('nacionalidad') === 'E')>E-</option>
                                     </select>
                                     <input 
                                         type="text" 
                                         id="cedulaInput" 
                                         name="cedula"
+                                        value="{{ old('cedula') }}"
                                         inputmode="numeric" 
-                                        maxlength="9" 
+                                        maxlength="120" 
                                         placeholder="27450892" 
-                                        pattern="[0-9]*" 
-                                        oninput="this.value = this.value.replace(/[^0-9]/g, '');" 
                                         required 
                                         autocomplete="username"
                                     />
@@ -192,7 +193,11 @@
                             </div>
 
                             <!-- Alerta de validación dinámica -->
-                            <div id="loginAlertBox" class="alert-box hidden" role="alert"></div>
+                            <div id="loginAlertBox" class="alert-box {{ $errors->any() ? '' : 'hidden' }}" role="alert">
+                                @if ($errors->any())
+                                    <strong>Error de autenticación:</strong> {{ $errors->first() }}
+                                @endif
+                            </div>
 
                             <!-- Botón de Envío -->
                             <div>
