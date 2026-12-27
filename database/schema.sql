@@ -390,6 +390,41 @@ CREATE TABLE IF NOT EXISTS failed_attempt (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ========================================================
+-- 5.1 PERIODOS POR CARRERA Y COORDINADORES ASIGNADOS
+-- ========================================================
+
+CREATE TABLE IF NOT EXISTS career_academic_period (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    career_id INT NOT NULL,
+    academic_period_id INT NOT NULL,
+    status ENUM('Active', 'Finished') NOT NULL DEFAULT 'Active',
+    started_at TIMESTAMP NULL DEFAULT NULL,
+    finished_at TIMESTAMP NULL DEFAULT NULL,
+    updated_by_id INT DEFAULT NULL,
+    created_at TIMESTAMP NULL DEFAULT NULL,
+    updated_at TIMESTAMP NULL DEFAULT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_career_period (career_id, academic_period_id),
+    KEY idx_career_period_status (career_id, status),
+    CONSTRAINT fk_cap_career FOREIGN KEY (career_id) REFERENCES career (id) ON DELETE CASCADE,
+    CONSTRAINT fk_cap_period FOREIGN KEY (academic_period_id) REFERENCES academic_period (id) ON DELETE CASCADE,
+    CONSTRAINT fk_cap_updated_by FOREIGN KEY (updated_by_id) REFERENCES user_account (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS career_coordinator (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    career_id INT NOT NULL,
+    coordinator_id INT NOT NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NULL DEFAULT NULL,
+    updated_at TIMESTAMP NULL DEFAULT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_career_coordinator (career_id, coordinator_id),
+    CONSTRAINT fk_cc_career FOREIGN KEY (career_id) REFERENCES career (id) ON DELETE CASCADE,
+    CONSTRAINT fk_cc_coordinator FOREIGN KEY (coordinator_id) REFERENCES user_account (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ========================================================
 -- 6. DATOS INICIALES DEL SISTEMA
 -- ========================================================
 

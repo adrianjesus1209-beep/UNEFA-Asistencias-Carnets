@@ -3,10 +3,10 @@
 
 > [!NOTE]
 > **Metadatos del Documento:**
-> - **Versión Actual:** `2.1.2` (Consolidada y Verificada).
+> - **Versión Actual:** `2.2.0` (Consolidada con tablas de períodos y coordinadores por carrera).
 > - **Rama de Integración:** `develop`.
 > - **Motor / Framework:** Laravel 12 (Eloquent Migrations & Schema Builder + Sanctum 4) / MySQL 8.0+ & MariaDB 10.4+.
-> - **Total de Tablas:** 22 tablas de dominio normalizadas en Tercera Forma Normal (3FN) + 1 tabla de infraestructura Sanctum (`personal_access_tokens`).
+> - **Total de Tablas:** 24 tablas de dominio normalizadas en Tercera Forma Normal (3FN) + 1 tabla de infraestructura Sanctum (`personal_access_tokens`).
 
 ---
 
@@ -19,6 +19,7 @@ A continuación se detalla la línea de tiempo oficial de diseño, ajuste e inte
 | **20/11/2026** | `v1.0.0` | **Creación Inicial del Esquema** | Creación y despliegue inicial de las 5 migraciones Laravel (`database/migrations/`), estructuración de las 22 tablas en 3FN, desarrollo del seeder base `UnefaInitialDataSeeder.php` y generación del script DDL [schema.sql](../../database/schema.sql). |
 | **21/11/2026** | `v2.0.0` | **Directrices Institucionales Mandatorias** | Emisión e incorporación formal de las 4 nuevas directrices operativas: adopción de QR único y permanente por usuario, carnetización independiente para múltiples roles por persona, bloqueo curricular por materias arrastradas, y migración de nomenclatura "SICEU" a "Portal" con login dual y registro convencional. |
 | **22/11/2026** | `v2.1.0` | **Integración y Consolidación en `develop`** | Fusión integral en la rama `develop` de Laravel 12, migraciones, seeders, vistas Blade y aplicación móvil Expo. Actualización bidireccional entre la base de datos y la Especificación de Requerimientos, resolución de inconsistencias de índices y adición de recomendaciones para observadores de eventos. |
+| **27/12/2026** | `v2.2.0` | **Sincronización con Backend (`career_academic_period` y `career_coordinator`)** | Se incorporaron formalmente a `database/schema.sql`, la migración `2026_12_14_000001_create_career_period_and_coordinator_tables.php` (con claves foráneas explícitas) y esta especificación las 2 tablas agregadas por Backend para la gestión de períodos y coordinadores por carrera. |
 
 ---
 
@@ -116,6 +117,7 @@ El modelo de datos se organiza en **5 módulos funcionales** (22 tablas de domin
 | 4 | Sesiones y Control de Asistencias | 2 | `2026_11_20_000004_create_attendance_tables.php` |
 | 5 | Auditoría y Seguridad Perimetral | 2 | `2026_11_20_000005_create_audit_tables.php` |
 | 6 | Tokens API Móvil (Sanctum) | 1 | `2026_11_24_100807_create_personal_access_tokens_table.php` |
+| 7 | Períodos y Coordinadores por Carrera | 2 | `2026_12_14_000001_create_career_period_and_coordinator_tables.php` |
 
 ---
 
@@ -736,3 +738,33 @@ php artisan migrate:fresh --seed
 ```
 
 Alternativamente, para entornos de producción o servidores sin CLI de PHP disponible, el archivo [database/schema.sql](../../database/schema.sql) contiene el volcado DDL y DML estándar compatible con MySQL 8.0+ y MariaDB 10.4+.
+
+
+---
+
+## Módulo 7 — Períodos y Coordinadores por Carrera (Actualización v2.2.0)
+
+### `career_academic_period`
+Controla el estado de cada período académico de manera independiente por carrera.
+
+| Columna | Tipo de Dato | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | BIGINT UNSIGNED | PK, Auto-increment | Identificador único |
+| `career_id` | INT UNSIGNED | FK → `career.id`, UNIQUE (`uq_career_period`) | Carrera asociada |
+| `academic_period_id` | INT UNSIGNED | FK → `academic_period.id`, UNIQUE (`uq_career_period`) | Período académico asociado |
+| `status` | ENUM(`Active`, `Finished`) | DEFAULT `Active`, INDEX (`idx_career_period_status`) | Estado del período en la carrera |
+| `started_at` | TIMESTAMP | NULL | Fecha/hora de inicio |
+| `finished_at` | TIMESTAMP | NULL | Fecha/hora de cierre |
+| `updated_by_id` | INT UNSIGNED | FK → `user_account.id`, NULL | Usuario que actualizó el registro |
+| `created_at` / `updated_at` | TIMESTAMP | NULL | Marcas de tiempo de Laravel |
+
+### `career_coordinator`
+Registra la relación entre carreras y coordinadores asignados (permite gestionar múltiples asignaciones e historial activo/inactivo).
+
+| Columna | Tipo de Dato | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | BIGINT UNSIGNED | PK, Auto-increment | Identificador único |
+| `career_id` | INT UNSIGNED | FK → `career.id`, UNIQUE (`uq_career_coordinator`) | Carrera asociada |
+| `coordinator_id` | INT UNSIGNED | FK → `user_account.id`, UNIQUE (`uq_career_coordinator`) | Usuario coordinador asignado |
+| `is_active` | TINYINT(1) | DEFAULT `1` | Indica si la asignación está activa |
+| `created_at` / `updated_at` | TIMESTAMP | NULL | Marcas de tiempo de Laravel |
