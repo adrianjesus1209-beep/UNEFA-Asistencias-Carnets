@@ -8,7 +8,7 @@ function getApiBaseUrl(): string {
   if (typeof extraUrl === 'string' && extraUrl.trim()) {
     return extraUrl.replace(/\/+$/, '');
   }
-  return 'http://192.168.1.151:8000';
+  return 'http://192.168.111.243:8000';
 }
 
 function getDocumentDirectoryUri(): string {

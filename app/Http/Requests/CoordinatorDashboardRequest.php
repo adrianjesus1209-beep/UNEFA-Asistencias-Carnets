@@ -1,82 +1,46 @@
 <?php
 
-namespace App\Http\Requests\Coordinator;
+namespace App\Http\Requests\Teacher;
 
-use App\Support\Sanitizer;
 use Illuminate\Foundation\Http\FormRequest;
 
-class CoordinatorDashboardRequest extends FormRequest
+class TeacherDashboardRequest extends FormRequest
 {
-    public const REGEX_CEDULA = '/^[0-9]+$/';
-    public const REGEX_SOLO_LETRAS = '/^[\pL\s]+$/u';
-    public const REGEX_CLAVE = '/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[#$\/&+\/])[A-Za-z\d#$\/&+\/]{8,16}$/';
-
     public function authorize(): bool
     {
-        return $this->user() !== null;
-    }
-
-    protected function prepareForValidation(): void
-    {
-        $sanitized = [];
-
-        if ($this->has('search')) {
-            $sanitized['search'] = Sanitizer::clean((string) $this->input('search'));
+        $user = $this->user();
+        if ($user === null) {
+            return false;
         }
 
-        if ($this->has('cedula')) {
-            $sanitized['cedula'] = Sanitizer::cedula((string) $this->input('cedula'));
+        // 1) Si hay active_role en sesión y es de docente → pasa
+        $activeRole = $this->session()->get('active_role');
+        if ($activeRole !== null) {
+            $normalized = strtolower(trim((string) $activeRole));
+            if (in_array($normalized, ['teacher', 'professor', 'profesor', 'docente'], true)) {
+                return true;
+            }
         }
 
-        if ($this->has('nombres')) {
-            $sanitized['nombres'] = Sanitizer::letters((string) $this->input('nombres'));
-        }
-
-        if ($this->has('apellidos')) {
-            $sanitized['apellidos'] = Sanitizer::letters((string) $this->input('apellidos'));
-        }
-
-        if ($this->has('email')) {
-            $sanitized['email'] = trim(strip_tags((string) $this->input('email')));
-        }
-
-        if ($this->has('qr_code')) {
-            $sanitized['qr_code'] = trim(strip_tags((string) $this->input('qr_code')));
-        }
-
-        if (!empty($sanitized)) {
-            $this->merge($sanitized);
-        }
+        // 2) Fallback: si tiene Teacher activo en BD (aunque el primaryRole sea otro) → pasa
+        return $user->roles()
+            ->wherePivot('is_active', 1)
+            ->whereIn('role_name', ['Teacher', 'Professor', 'Profesor', 'Docente'])
+            ->exists();
     }
 
     public function rules(): array
     {
         return [
-            'career_id'     => ['nullable', 'integer', 'min:1'],
-            'period_id'     => ['nullable', 'integer', 'min:1'],
-            'section_id'    => ['nullable', 'integer', 'min:1'],
-            'search'        => ['nullable', 'string', 'max:100'],
-            'cedula'        => ['nullable', 'regex:' . self::REGEX_CEDULA, 'max:15'],
-            'nombres'       => ['nullable', 'regex:' . self::REGEX_SOLO_LETRAS, 'max:80'],
-            'apellidos'     => ['nullable', 'regex:' . self::REGEX_SOLO_LETRAS, 'max:80'],
-            'email'         => ['nullable', 'email', 'max:150'],
-            'password'      => ['nullable', 'string', 'min:8', 'max:16', 'regex:' . self::REGEX_CLAVE],
-            'qr_code'       => ['nullable', 'string', 'max:255'],
-            'profile_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'period_id' => ['nullable', 'integer', 'min:1'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'cedula.regex'        => 'La cédula debe contener solo números, sin letras, puntos ni símbolos.',
-            'nombres.regex'       => 'Los nombres deben contener solo letras, sin números ni símbolos.',
-            'apellidos.regex'     => 'Los apellidos deben contener solo letras, sin números ni símbolos.',
-            'email.email'         => 'El correo electrónico debe tener un formato válido.',
-            'password.regex'      => 'La contraseña debe tener entre 8 y 16 caracteres, con al menos 1 mayúscula, 1 minúscula, 1 número y 1 carácter especial (#$/&+/).',
-            'profile_photo.image' => 'El archivo seleccionado debe ser una imagen válida.',
-            'profile_photo.mimes' => 'La foto de perfil debe estar en formato JPG, JPEG, PNG o WEBP.',
-            'profile_photo.max'   => 'La foto de perfil no debe superar los 2 MB.',
+            'period_id.integer' => 'El período académico seleccionado no es válido.',
+            'period_id.min'     => 'El período académico seleccionado no es válido.',
         ];
     }
 }

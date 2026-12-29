@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
+
 use App\DAO\Contracts\UserAccountDAOInterface;
 use App\DAO\Contracts\ProfileDAOInterface;
 use App\DAO\Contracts\RoleDAOInterface;
@@ -19,6 +21,7 @@ use App\DAO\Contracts\TeacherSubjectDAOInterface;
 use App\DAO\Contracts\ClassSessionDAOInterface;
 use App\DAO\Contracts\AttendanceDAOInterface;
 use App\DAO\Contracts\CarnetScanDAOInterface;
+
 use App\DAO\UserAccountDAO;
 use App\DAO\ProfileDAO;
 use App\DAO\RoleDAO;
@@ -69,6 +72,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // ── Directiva Blade @sanitize ──────────────────────────
+        // Uso:
+        //   @sanitize($variable)
+        //   @sanitize($variable, 50)   ← con max length
         //
+        // Equivale a: echo e(\App\Support\BladeSanitizer::clean($variable, $maxLength))
+        //   → sanitiza (elimina HTML/scripts) + escapa HTML con e()
+        Blade::directive('sanitize', function (string $expression) {
+            // Detectar si viene 1 o 2 argumentos separados por coma
+            $parts = array_map('trim', explode(',', $expression, 2));
+            $value = $parts[0] ?? 'null';
+            $maxLength = $parts[1] ?? '0';
+
+            return "<?php echo e(\\App\\Support\\BladeSanitizer::clean({$value}, {$maxLength})); ?>";
+        });
     }
 }

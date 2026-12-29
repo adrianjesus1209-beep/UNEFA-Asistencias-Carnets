@@ -14,12 +14,17 @@ use Illuminate\Support\Str;
 
 class AuthService
 {
-    private const MAX_ATTEMPTS = 5;
-    private const WINDOW_MINUTES = 15;
-    private const DEFAULT_DEVICE = 'mobile-app';
-    private const TOKEN_TTL_HOURS = 12;
+    // ── Rate limiting: 3 intentos, 10 minutos ────────────────────
+    private const MAX_ATTEMPTS_ACCOUNT = 3;
+    private const MAX_ATTEMPTS_IP      = 10;
+    private const MAX_ATTEMPTS_COMBO   = 3;
+    private const WINDOW_MINUTES       = 10;
+    private const DECAY_SECONDS        = 600;
+
+    private const DEFAULT_DEVICE       = 'mobile-app';
+    private const TOKEN_TTL_HOURS      = 8;      // ← 8h (antes 12h)
     private const DIRECTOR_CODE_TTL_DAYS = 180;
-    private const DIRECTOR_CODE_TYPE = '2FA_Login';
+    private const DIRECTOR_CODE_TYPE   = '2FA_Login';
 
     public function __construct(
         private readonly FailedAttemptDAOInterface $failedAttempts,
@@ -32,27 +37,34 @@ class AuthService
      */
     public function attemptLogin(
         string $loginInput,
-        string $password,
+        #[\SensitiveParameter] string $password,
         string $ip,
         string $channel,
-        ?string $directorCode = null
+        #[\SensitiveParameter] ?string $directorCode = null
     ): array {
-        $throttleKey = $channel . ':' . sha1(Str::lower($loginInput) . '|' . $ip);
+        $accountKey = $channel . ':account:' . sha1(Str::lower($loginInput));
+        $ipKey      = $channel . ':ip:' . sha1($ip);
+        $comboKey   = $channel . ':combo:' . sha1(Str::lower($loginInput) . '|' . $ip);
 
-        if ($this->isRateLimited($throttleKey, $ip, $channel)) {
+        if ($this->isRateLimited($accountKey, $ipKey, $comboKey)) {
+            $minutes = max(
+                $this->remainingMinutes($accountKey),
+                $this->remainingMinutes($ipKey),
+                $this->remainingMinutes($comboKey)
+            );
             $status = str_starts_with($channel, 'api') ? 429 : 423;
 
             return [
                 'ok'      => false,
                 'status'  => $status,
-                'message' => AuthMessages::tooManyAttempts($this->remainingMinutes($throttleKey)),
+                'message' => AuthMessages::tooManyAttempts($minutes),
             ];
         }
 
         $user = $this->findUserByIdentifier($loginInput);
 
         if (!$this->hasValidCredentials($user, $password)) {
-            $this->registerFailure($throttleKey, $ip, $channel, $loginInput, $user);
+            $this->registerFailure($accountKey, $ipKey, $comboKey, $ip, $channel, $loginInput, $user);
 
             return [
                 'ok'      => false,
@@ -75,7 +87,7 @@ class AuthService
             $validation = $this->validateDirectorCode((int) $user->id, $directorCode);
 
             if (!$validation['ok']) {
-                $this->registerFailure($throttleKey, $ip, $channel, $loginInput, $user);
+                $this->registerFailure($accountKey, $ipKey, $comboKey, $ip, $channel, $loginInput, $user);
 
                 return [
                     'ok'      => false,
@@ -85,7 +97,9 @@ class AuthService
             }
         }
 
-        RateLimiter::clear($throttleKey);
+        RateLimiter::clear($accountKey);
+        RateLimiter::clear($ipKey);
+        RateLimiter::clear($comboKey);
         $this->failedAttempts->clear($ip, $channel);
 
         return [
@@ -95,14 +109,51 @@ class AuthService
         ];
     }
 
-    /**
-     * Genera un código de acceso de 180 días para el Director y lo guarda en verification_code.
-     * Marca cualquier código previo no usado como is_used = 1.
-     *
-     * @param int $userId
-     * @param int $ttlDays
-     * @return array{code: string, expires_at: string}
-     */
+    private function isRateLimited(string $accountKey, string $ipKey, string $comboKey): bool
+    {
+        if (RateLimiter::tooManyAttempts($accountKey, self::MAX_ATTEMPTS_ACCOUNT)) {
+            return true;
+        }
+        if (RateLimiter::tooManyAttempts($ipKey, self::MAX_ATTEMPTS_IP)) {
+            return true;
+        }
+        if (RateLimiter::tooManyAttempts($comboKey, self::MAX_ATTEMPTS_COMBO)) {
+            return true;
+        }
+        return false;
+    }
+
+    private function registerFailure(
+        string $accountKey,
+        string $ipKey,
+        string $comboKey,
+        string $ip,
+        string $channel,
+        string $loginInput,
+        ?UserAccount $user
+    ): void {
+        RateLimiter::hit($accountKey, self::DECAY_SECONDS);
+        RateLimiter::hit($ipKey, self::DECAY_SECONDS);
+        RateLimiter::hit($comboKey, self::DECAY_SECONDS);
+
+        $this->failedAttempts->register($ip, $channel, Str::limit($loginInput, 100, ''));
+
+        if ($user) {
+            $this->auditLogs->log(
+                $user->id,
+                str_starts_with($channel, 'api') ? 'API_LOGIN_FAILED' : 'LOGIN_FAILED',
+                str_starts_with($channel, 'api') ? 'SANCTUM' : 'WEB',
+                $ip
+            );
+        }
+    }
+
+    private function remainingMinutes(string $key): int
+    {
+        $seconds = RateLimiter::availableIn($key);
+        return $seconds > 0 ? (int) ceil($seconds / 60) : self::WINDOW_MINUTES;
+    }
+
     public function generateAndStoreDirectorCode(int $userId, int $ttlDays = self::DIRECTOR_CODE_TTL_DAYS): array
     {
         $code = strtoupper(Str::random(6));
@@ -119,14 +170,10 @@ class AuthService
         ];
     }
 
-    /**
-     * Valida el código del Director (reutilizable hasta que venza o se cambie).
-     * Si está vencido, lo marca como usado (is_used = 1), avisa y genera uno nuevo por 180 días.
-     *
-     * @return array{ok: bool, message?: string}
-     */
-    private function validateDirectorCode(int $userId, ?string $directorCode): array
-    {
+    private function validateDirectorCode(
+        int $userId,
+        #[\SensitiveParameter] ?string $directorCode
+    ): array {
         $providedCode = strtoupper(trim((string) ($directorCode ?? '')));
 
         if ($providedCode === '') {
@@ -200,6 +247,9 @@ class AuthService
         };
     }
 
+    /**
+     * Emite token Sanctum con abilities específicas y TTL corto (solo API móvil).
+     */
     public function issueMobileToken(UserAccount $user, ?string $deviceName, string $ip): string
     {
         $resolvedDevice = $deviceName !== null && trim($deviceName) !== ''
@@ -208,15 +258,54 @@ class AuthService
 
         $user->tokens()->where('name', $resolvedDevice)->delete();
 
+        // ── Abilities específicas según el rol ──────────────────
+        $abilities = $this->resolveMobileAbilities($user);
+
         $token = $user->createToken(
             $resolvedDevice,
-            ['*'],
+            $abilities,
             now()->addHours(self::TOKEN_TTL_HOURS)
         )->plainTextToken;
 
         $this->auditLogs->log($user->id, 'API_LOGIN_SUCCESS', $resolvedDevice, $ip);
 
         return $token;
+    }
+
+    /**
+     * Resuelve las abilities del token según el rol principal del usuario.
+     *
+     * @return array<int, string>
+     */
+    private function resolveMobileAbilities(UserAccount $user): array
+    {
+        $roles = $user->roles()
+            ->wherePivot('is_active', 1)
+            ->pluck('role_name')
+            ->map(fn ($r) => (string) $r)
+            ->all();
+
+        $abilities = [];
+
+        if (in_array('Student', $roles, true)) {
+            $abilities = array_merge($abilities, ['mobile:student:read', 'mobile:student:write']);
+        }
+        if (in_array('Teacher', $roles, true)) {
+            $abilities = array_merge($abilities, ['mobile:teacher:read', 'mobile:teacher:write']);
+        }
+        if (in_array('Academic Coordinator', $roles, true)) {
+            $abilities = array_merge($abilities, ['mobile:coordinator:read', 'mobile:coordinator:write']);
+        }
+        if (in_array('Director', $roles, true) || in_array('Super Administrator', $roles, true)) {
+            $abilities = array_merge($abilities, ['mobile:director:read', 'mobile:director:write']);
+        }
+
+        // Fallback: si no tiene roles conocidos, solo lectura
+        if (empty($abilities)) {
+            $abilities = ['mobile:read'];
+        }
+
+        return array_values(array_unique($abilities));
     }
 
     public function revokeMobileToken(?UserAccount $user, string $ip): void
@@ -244,45 +333,12 @@ class AuthService
         $this->auditLogs->log($user->id, 'LOGOUT', 'WEB', $ip);
     }
 
-    private function isRateLimited(string $throttleKey, string $ip, string $channel): bool
-    {
-        return RateLimiter::tooManyAttempts($throttleKey, self::MAX_ATTEMPTS)
-            || $this->failedAttempts->countRecent($ip, $channel, self::WINDOW_MINUTES) >= self::MAX_ATTEMPTS;
-    }
-
-    private function remainingMinutes(string $throttleKey): int
-    {
-        $seconds = RateLimiter::availableIn($throttleKey);
-
-        return $seconds > 0 ? (int) ceil($seconds / 60) : self::WINDOW_MINUTES;
-    }
-
     private function hasValidCredentials(?UserAccount $user, string $password): bool
     {
         return $user !== null
             && $user->isActive()
             && is_string($user->password_hash)
             && Hash::check($password, $user->password_hash);
-    }
-
-    private function registerFailure(
-        string $throttleKey,
-        string $ip,
-        string $channel,
-        string $loginInput,
-        ?UserAccount $user
-    ): void {
-        RateLimiter::hit($throttleKey, self::WINDOW_MINUTES * 60);
-        $this->failedAttempts->register($ip, $channel, Str::limit($loginInput, 100, ''));
-
-        if ($user) {
-            $this->auditLogs->log(
-                $user->id,
-                str_starts_with($channel, 'api') ? 'API_LOGIN_FAILED' : 'LOGIN_FAILED',
-                str_starts_with($channel, 'api') ? 'SANCTUM' : 'WEB',
-                $ip
-            );
-        }
     }
 
     private function findUserByIdentifier(string $identifier): ?UserAccount

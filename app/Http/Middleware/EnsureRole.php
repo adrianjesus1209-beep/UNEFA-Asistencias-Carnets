@@ -24,12 +24,22 @@ class EnsureRole
             $allowedRoles
         );
 
-        $activeRoles = $user->roles()
-            ->wherePivot('is_active', 1)
-            ->orderBy('hierarchy_level')
-            ->pluck('role_name')
-            ->map(static fn ($role): string => strtolower(trim((string) $role)))
-            ->all();
+        // ────────────────────────────────────────────────────────
+        // Si hay un rol activo en sesión (cambio manual de rol),
+        // usarlo como el rol efectivo. Si no, usar los roles de BD.
+        // ────────────────────────────────────────────────────────
+        $sessionRole = $request->session()->get('active_role');
+
+        if ($sessionRole !== null) {
+            $activeRoles = [strtolower(trim((string) $sessionRole))];
+        } else {
+            $activeRoles = $user->roles()
+                ->wherePivot('is_active', 1)
+                ->orderBy('hierarchy_level')
+                ->pluck('role_name')
+                ->map(static fn ($role): string => strtolower(trim((string) $role)))
+                ->all();
+        }
 
         $hasAllowedRole = !empty(array_intersect($activeRoles, $allowedNormalized));
 

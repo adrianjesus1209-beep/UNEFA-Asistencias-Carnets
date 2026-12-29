@@ -26,6 +26,7 @@ class ChangePasswordRequest extends FormRequest
                 'min:8',
                 'max:16',
                 'regex:' . StudentInputSanitizer::REGEX_PASSWORD,
+                'different:current_password',
             ],
         ];
     }
@@ -37,11 +38,12 @@ class ChangePasswordRequest extends FormRequest
     {
         return [
             'current_password.required' => 'Debe ingresar su contraseña actual.',
-            'password.required' => 'Debe ingresar la nueva contraseña.',
-            'password.confirmed' => 'La confirmación de contraseña no coincide.',
-            'password.min' => 'La contraseña debe tener mínimo 8 caracteres.',
-            'password.max' => 'La contraseña debe tener máximo 16 caracteres.',
-            'password.regex' => 'La contraseña debe incluir al menos 1 mayúscula, 1 minúscula, 1 número y 1 carácter especial de #$/&+/.',
+            'password.required'         => 'Debe ingresar la nueva contraseña.',
+            'password.confirmed'        => 'La confirmación de contraseña no coincide.',
+            'password.min'              => 'La contraseña debe tener mínimo 8 caracteres.',
+            'password.max'              => 'La contraseña debe tener máximo 16 caracteres.',
+            'password.regex'            => 'La contraseña debe incluir al menos 1 mayúscula, 1 minúscula, 1 número y 1 carácter especial de #$/&+/.',
+            'password.different'        => 'La nueva contraseña debe ser diferente a la contraseña actual.',
         ];
     }
 }
