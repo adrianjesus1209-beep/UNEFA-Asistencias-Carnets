@@ -8,9 +8,14 @@
 */
 @layer base {
   html {
+    overflow-x: clip;
     scroll-behavior: smooth;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    overflow-x: clip;
   }
 
   /* Compensa la altura de la barra superior fija al navegar a anclas */

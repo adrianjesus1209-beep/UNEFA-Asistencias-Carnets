@@ -60,6 +60,7 @@ html {
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.55;
+  overflow-x: clip;
   scroll-behavior: smooth;
   background-color: var(--bg-primary);
   color: var(--text-primary);
@@ -71,6 +72,7 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
 }
 
 img, svg {
@@ -292,6 +294,20 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   gap: 1rem;
+}
+
+@media (max-width: 360px) {
+  .header-inner {
+    gap: 0.75rem;
+  }
+
+  .header-actions {
+    gap: 0.5rem;
+  }
+
+  .header-actions .btn {
+    display: none;
+  }
 }
 
 /* ── BOTONES DE ALTA VISIBILIDAD (MEJORADOS) ────────────────────────────── */

@@ -14,14 +14,18 @@
 
 .hero-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2.5rem;
   align-items: start;
 }
 
+.hero-grid > * {
+  min-width: 0;
+}
+
 @media (min-width: 1024px) {
   .hero-grid {
-    grid-template-columns: 7fr 5fr;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     gap: 3rem;
   }
 }
@@ -64,7 +68,7 @@
 
 .hero-metrics-strip {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.25rem;
   padding: 1.25rem 0;
   border-top: 1.5px solid var(--border-primary);
@@ -75,6 +79,7 @@
 .metric-unit {
   border-left: 1.5px solid var(--border-primary);
   padding-left: 1rem;
+  min-width: 0;
 }
 
 .metric-unit:first-child {
@@ -188,6 +193,16 @@
   }
 }
 
+@media (max-width: 360px) {
+  .hero-metrics-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metric-value {
+    font-size: clamp(1.1rem, 8vw, 2rem);
+  }
+}
+
 .subgrid-badge-icon {
   width: 2.75rem;
   height: 2.75rem;
@@ -257,7 +272,7 @@
 /* ── Sección de Doctrina y Pilares ──────────────────────────────────────── */
 .pillar-nav-strip {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   border: 1.5px solid var(--border-grid);
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -266,6 +281,8 @@
 }
 
 .pillar-tab-btn {
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: transparent;
   border: none;
   border-right: 1.5px solid var(--border-primary);
@@ -295,7 +312,7 @@
 /* ── Explorador de Carreras ──────────────────────────────────────────────── */
 .faculty-nav-strip {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   border: 1.5px solid var(--border-grid);
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -304,6 +321,8 @@
 }
 
 .faculty-tab-btn {
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: transparent;
   border: none;
   border-right: 1.5px solid var(--border-primary);
@@ -332,7 +351,7 @@
 
 .explorer-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   border: 2px solid var(--border-grid);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -340,9 +359,13 @@
   box-shadow: var(--shadow-card);
 }
 
+.explorer-grid > * {
+  min-width: 0;
+}
+
 @media (min-width: 1024px) {
   .explorer-grid {
-    grid-template-columns: 5fr 7fr;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   }
 }
 
@@ -542,14 +565,18 @@
 /* ── Calculadora de Admisión Interactiva ──────────────────────────────────── */
 .calc-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 3rem;
   align-items: start;
 }
 
+.calc-grid > * {
+  min-width: 0;
+}
+
 @media (min-width: 1024px) {
   .calc-grid {
-    grid-template-columns: 6fr 6fr;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
   }
 }
 
@@ -610,6 +637,17 @@
   padding-bottom: 0.75rem;
   border-bottom: 1.5px solid var(--border-subtle);
   margin-bottom: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .calc-progress-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .calc-progress-header > .text-right {
+    text-align: left;
+  }
 }
 
 .calc-percentage {
