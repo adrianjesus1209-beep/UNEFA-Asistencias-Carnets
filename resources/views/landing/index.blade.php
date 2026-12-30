@@ -20,13 +20,9 @@
         <div class="container">
             <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
                 <span style="font-weight: 800; color: var(--unefa-gold);">República Bolivariana de Venezuela</span>
-                <span style="opacity: 0.6;">|</span>
-                <span>Universidad Nacional Experimental Politécnica de la FANB</span>
             </div>
             <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-                <span class="sys-status-badge">Periodo Académico 2026-I</span>
-                <span style="opacity: 0.6;">|</span>
-                <span style="font-weight: 700; color: #ffffff;">Portal Institucional</span>
+                <span style="font-weight: 700; color: #ffffff;">Universidad Nacional Experimental Politécnica de la FANB</span>
             </div>
         </div>
     </div>
@@ -73,12 +69,6 @@
                 <li><a href="#carreras" class="mobile-nav-link"><span>Catálogo de Carreras</span> <span>→</span></a></li>
                 <li><a href="#carnetizacion" class="mobile-nav-link"><span>Carnetización</span> <span>→</span></a></li>
                 <li><a href="#servicios" class="mobile-nav-link"><span>Servicios Digitales</span> <span>→</span></a></li>
-                <li style="padding-top: 0.5rem;">
-                    <a href="{{ route('registro') }}" class="btn btn-outline btn-lg" style="width: 100%; justify-content: center; margin-bottom: 0.5rem;">
-                        <span>Registro de Carnet</span>
-                        <span>→</span>
-                    </a>
-                </li>
                 <li>
                     <a href="{{ route('login') }}" class="btn btn-gold btn-lg" style="width: 100%; justify-content: center;">
                         <span>Acceder al Portal</span>
@@ -130,10 +120,6 @@
                 <div class="hero-cta-group">
                     <a href="{{ route('login') }}" class="btn btn-gold btn-lg">
                         <span>Acceso al Portal</span>
-                        <span aria-hidden="true">→</span>
-                    </a>
-                    <a href="{{ route('registro') }}" class="btn btn-blue btn-lg">
-                        <span>Registrarse</span>
                         <span aria-hidden="true">→</span>
                     </a>
                     <a href="#carreras" class="btn btn-outline btn-lg">
@@ -324,10 +310,6 @@
                     </div>
 
                     <div style="padding-top: 1rem; border-top: 1.5px solid var(--border-subtle); display: flex; gap: 0.85rem; flex-wrap: wrap; align-items: center;">
-                        <a href="{{ route('registro') }}" class="btn btn-gold btn-lg">
-                            <span>Registrarme con esta carrera</span>
-                            <span aria-hidden="true">→</span>
-                        </a>
                         <a href="{{ route('login') }}" class="btn btn-outline btn-lg">
                             <span>Acceso al Portal</span>
                             <span aria-hidden="true">→</span>
@@ -478,11 +460,6 @@
                         Tienes 3 de 6 recaudos completados
                     </p>
 
-                    <a href="{{ route('registro') }}" class="btn btn-gold" style="width: 100%; justify-content: center; padding: 0.65rem 1.25rem;">
-                        <span>Iniciar registro de carnetización</span>
-                        <span aria-hidden="true">→</span>
-                    </a>
-
                     <p style="text-align: center; font-size: 0.78rem; color: var(--text-muted); margin-top: 0.75rem; display: flex; align-items: center; justify-content: center; gap: 0.4rem;">
                         @include('partials.icon', ['name' => 'shield-check', 'clase' => 'h-4 w-4 text-slate-500'])
                         Sistema de Carnetización y Asistencias Digitales · UNEFA
@@ -626,7 +603,6 @@
                     <ul class="footer-links">
                         <li><a href="{{ route('login') }}">Portal Estudiantes</a></li>
                         <li><a href="{{ route('login') }}">Portal Docentes y Cátedras</a></li>
-                        <li><a href="{{ route('registro') }}">Registro de Carnet Digital</a></li>
                         <li><a href="#servicios">Carnetización y Asistencia QR</a></li>
                         <li><a href="#servicios">Biblioteca virtual</a></li>
                     </ul>

@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { getToken } from './tokenStorage';
 
-const FALLBACK_URL = 'http://192.168.1.151:8000';
+const FALLBACK_URL = 'http://192.168.111.243:8000';
 
 export const API_URL: string =
   process.env.EXPO_PUBLIC_API_URL ??

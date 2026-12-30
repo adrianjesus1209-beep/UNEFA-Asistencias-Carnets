@@ -1,28 +1,94 @@
-﻿{{-- Gestión académica: períodos (academic_period), secciones (section) y docente (teacher_subject) --}}
+﻿{{-- Gestión Académica: sesiones ofertadas, asistencia docente y docentes adscritos --}}
 @php
-    $periodos = [
-        ['id' => 1, 'period_name' => '2026-II', 'start_date' => '2026-09-14', 'end_date' => '2027-01-16', 'duration_weeks' => 16, 'status' => 'Active', 'status_label' => 'Activo'],
-        ['id' => 2, 'period_name' => '2027-I', 'start_date' => '2027-02-08', 'end_date' => '2027-06-05', 'duration_weeks' => 16, 'status' => 'Planned', 'status_label' => 'Planificado'],
-    ];
-
-    $secciones = [
-        ['section_name' => '01S-2610-D1', 'subject' => 'Ingeniería de Software II', 'teacher' => 'Prof. Elena Rivas', 'classroom' => 'Aula 04', 'day_of_week' => 'Lunes', 'start_time' => '08:00', 'end_time' => '10:00', 'tolerance_minutes' => 15, 'status' => 'Activa'],
-        ['section_name' => '01S-2610-N1', 'subject' => 'Bases de Datos II', 'teacher' => 'Prof. Juan Blanco', 'classroom' => 'Lab. Sistemas 2', 'day_of_week' => 'Martes', 'start_time' => '17:30', 'end_time' => '19:30', 'tolerance_minutes' => 15, 'status' => 'Activa'],
-        ['section_name' => '02S-2612-D1', 'subject' => 'Arquitectura de Software', 'teacher' => 'Prof. Ana Morales', 'classroom' => 'Lab. Comp. 1', 'day_of_week' => 'Miércoles', 'start_time' => '10:30', 'end_time' => '12:30', 'tolerance_minutes' => 15, 'status' => 'Activa'],
-        ['section_name' => '02S-2612-N1', 'subject' => 'Redes y Teleproceso', 'teacher' => 'Prof. Manuel Silva', 'classroom' => 'Aula B-108', 'day_of_week' => 'Jueves', 'start_time' => '18:00', 'end_time' => '20:00', 'tolerance_minutes' => 10, 'status' => 'Activa'],
-        ['section_name' => '03S-2614-D1', 'subject' => 'Sistemas Operativos', 'teacher' => 'Prof. Luis Vásquez', 'classroom' => 'Lab. Linux 1', 'day_of_week' => 'Viernes', 'start_time' => '10:00', 'end_time' => '12:00', 'tolerance_minutes' => 15, 'status' => 'Activa'],
-    ];
+    $careersList = $careers ?? collect();
+    $activeCareer = $career ?? null;
+    $activeCareerId = $activeCareer->id ?? null;
+    $hasMultipleCareers = $careersList->count() > 1;
 @endphp
 
 @include('partials.dashboard.page-header', [
-    'titulo' => 'Gestión Académica y Horarios',
-    'descripcion' => 'Administración de períodos académicos, secciones horarias, aulas, tolerancia y asignación de docentes.',
-    'fecha' => 'Periodo Académico 2026-II',
+    'titulo' => 'Gestión Académica',
+    'descripcion' => 'Sesiones ofertadas, asistencia docente y docentes adscritos de la carrera seleccionada.',
+    'fecha' => 'Periodo ' . ($activePeriod->period_name ?? '—'),
 ])
 
-{{-- Secciones ofertadas y períodos académicos en pestañas --}}
-<section data-tabs aria-label="Gestión de secciones y períodos académicos" class="bg-white rounded-xl border-[1.5px] border-border-primary shadow-panel overflow-hidden">
-    <div role="tablist" aria-label="Vistas de gestión académica" class="unefa-tablist unefa-tablist-2">
+{{-- ═══════════════════════════════════════════════════════════
+     SELECTOR DE CARRERA (solo si el coordinador tiene > 1)
+     ═══════════════════════════════════════════════════════════ --}}
+@if($hasMultipleCareers)
+    <section aria-label="Selector de carrera" class="mb-5 bg-white border-[1.5px] border-border-primary rounded-xl shadow-panel p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+                <p class="text-[10px] font-extrabold uppercase tracking-[0.6px] text-unefa-blue">
+                    CARRERA EN GESTIÓN
+                </p>
+                <p class="text-base font-black text-unefa-navy truncate">
+                    {{ $activeCareer->career_name ?? 'Sin carrera' }}
+                </p>
+                @if(!empty($activeCareer->career_code))
+                    <p class="text-[11px] font-mono font-bold text-text-muted">
+                        Código: {{ $activeCareer->career_code }}
+                    </p>
+                @endif
+            </div>
+
+            <form method="GET" action="{{ route('dashboard.coordinador.seccion', ['seccion' => 'gestion-academica']) }}" class="flex flex-wrap items-center gap-2">
+                <label for="careerSelectorGA" class="text-xs font-extrabold text-unefa-navy whitespace-nowrap">
+                    Cambiar carrera:
+                </label>
+                <select
+                    id="careerSelectorGA"
+                    name="career_id"
+                    class="h-10 min-w-[220px] rounded-lg border-[1.5px] border-border-primary bg-white px-3 text-xs font-bold text-unefa-navy focus:border-unefa-blue focus:outline-none"
+                    onchange="this.form.submit()"
+                >
+                    @foreach($careersList as $c)
+                        <option value="{{ (int) $c->id }}" @selected((int) $c->id === (int) $activeCareerId)>
+                            {{ $c->career_name ?? 'Carrera' }}
+                            @if(!empty($c->career_code)) ({{ $c->career_code }})@endif
+                        </option>
+                    @endforeach
+                </select>
+                <noscript>
+                    <button type="submit" class="h-10 px-3 rounded-lg bg-unefa-navy text-white text-xs font-extrabold">
+                        Cambiar
+                    </button>
+                </noscript>
+            </form>
+        </div>
+
+        {{-- Chips de acceso rápido --}}
+        <div class="mt-3 flex flex-wrap gap-2">
+            @foreach($careersList as $c)
+                @php
+                    $isActive = (int) $c->id === (int) $activeCareerId;
+                    $href = route('dashboard.coordinador.seccion', ['seccion' => 'gestion-academica', 'career_id' => (int) $c->id]);
+                @endphp
+                <a
+                    href="{{ $href }}"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-extrabold no-underline transition
+                        {{ $isActive
+                            ? 'bg-unefa-navy text-white'
+                            : 'bg-bg-secondary text-unefa-navy border border-border-primary hover:bg-bg-tertiary' }}"
+                >
+                    @if(!empty($c->career_code))
+                        <span class="font-mono">{{ $c->career_code }}</span>
+                    @endif
+                    <span>{{ $c->career_name ?? 'Carrera' }}</span>
+                    @if($isActive)
+                        <span class="w-2 h-2 rounded-full bg-unefa-gold"></span>
+                    @endif
+                </a>
+            @endforeach
+        </div>
+    </section>
+@endif
+
+{{-- ═══════════════════════════════════════════════════════════
+     PESTAÑAS: Sesiones Ofertadas / Asistencia docente / Docentes adscritos
+     ═══════════════════════════════════════════════════════════ --}}
+<section data-tabs aria-label="Supervisión académica de carrera" class="coord-panel bg-white border-[1.5px] border-border-primary rounded-xl shadow-panel overflow-hidden">
+    <div role="tablist" aria-label="Vistas de supervisión académica" class="unefa-tablist unefa-tablist-3">
         <button
             type="button"
             id="coordOfferingsTab"
@@ -32,194 +98,330 @@
             tabindex="0"
             class="tab-btn min-h-[2.75rem] py-3 px-4 text-xs font-extrabold text-text-muted cursor-pointer"
         >
-            Secciones Ofertadas
+            Sesiones Ofertadas
         </button>
         <button
             type="button"
-            id="coordPeriodsTab"
+            id="coordAttendanceTab"
             role="tab"
             aria-selected="false"
-            aria-controls="coordPeriodsPanel"
+            aria-controls="coordAttendancePanel"
             tabindex="-1"
             class="tab-btn min-h-[2.75rem] py-3 px-4 text-xs font-extrabold text-text-muted cursor-pointer"
         >
-            Períodos Académicos
+            Asistencia docente
+        </button>
+        <button
+            type="button"
+            id="coordTeachersTab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="coordTeachersPanel"
+            tabindex="-1"
+            class="tab-btn min-h-[2.75rem] py-3 px-4 text-xs font-extrabold text-text-muted cursor-pointer"
+        >
+            Docentes adscritos
         </button>
     </div>
 
-    {{-- Panel 1: Secciones ofertadas --}}
+    {{-- Panel 1: Sesiones ofertadas --}}
     <div id="coordOfferingsPanel" role="tabpanel" aria-labelledby="coordOfferingsTab">
-        <div class="coord-header-bar px-5 py-4 border-b border-border-primary">
-            <div class="min-w-0">
-                <h2 id="coordOfferingsTitle" class="text-base font-extrabold text-unefa-navy">Secciones Ofertadas en el Período</h2>
-                <p class="text-xs text-text-muted mt-0.5">Consulta la programación semanal, aula, docente titular y tolerancia configurada.</p>
+        <div class="px-5 py-4 border-b border-border-primary flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h2 id="coordOfferingsTitle" class="text-base font-extrabold text-unefa-navy">Sesiones Ofertadas en el Período</h2>
+                <p class="text-xs text-text-muted mt-0.5">Secciones activas con su docente, aula, horario y sesiones cerradas.</p>
             </div>
-            <div class="coord-header-actions">
-                <button
-                    type="button"
-                    command="show-modal"
-                    commandfor="coordNewSectionDialog"
-                    class="px-4 py-2 rounded-lg bg-unefa-gold text-unefa-navy border-[1.5px] border-unefa-gold-dark text-xs font-extrabold cursor-pointer hover:bg-unefa-gold-light whitespace-nowrap"
-                >
-                    + Nueva Sección
-                </button>
-            </div>
+            @if($activeCareer)
+                <span class="px-2.5 py-1 rounded-full bg-unefa-blue/10 text-unefa-blue text-[11px] font-extrabold">
+                    {{ $activeCareer->career_code ?? 'Carrera' }} · {{ $activeCareer->career_name ?? '' }}
+                </span>
+            @endif
         </div>
-
-        <div class="coord-table-wrap" tabindex="0" role="region" aria-labelledby="coordOfferingsTitle">
+        <div class="coord-panel-body coord-table-wrap" tabindex="0" role="region" aria-labelledby="coordOfferingsTitle">
             <table class="coord-table text-left text-xs">
-                <caption class="sr-only">Secciones ofertadas en el período académico</caption>
-                <thead class="bg-bg-secondary text-text-muted uppercase font-bold">
-                    <tr>
-                        <th scope="col" class="px-4 py-3">Sección</th>
-                        <th scope="col" class="px-4 py-3">Asignatura</th>
-                        <th scope="col" class="px-4 py-3">Docente</th>
-                        <th scope="col" class="px-4 py-3">Aula</th>
-                        <th scope="col" class="px-4 py-3">Día y Horario</th>
-                        <th scope="col" class="px-4 py-3">Tolerancia</th>
-                        <th scope="col" class="px-4 py-3">Estado</th>
+                <caption class="sr-only">Sesiones ofertadas en el período académico</caption>
+                <thead>
+                    <tr class="bg-bg-secondary border-b border-border-primary text-[0.7rem] font-extrabold uppercase tracking-wider text-text-muted">
+                        <th scope="col" class="py-3 px-4">Sección</th>
+                        <th scope="col" class="py-3 px-4">Asignatura</th>
+                        <th scope="col" class="py-3 px-4">Docente</th>
+                        <th scope="col" class="py-3 px-4">Aula</th>
+                        <th scope="col" class="py-3 px-4">Día y Horario</th>
+                        <th scope="col" class="py-3 px-4">Sesiones</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-border-primary">
-                    @foreach ($secciones as $sec)
-                        <tr>
-                            <th scope="row" class="px-4 py-3 font-mono font-bold text-unefa-navy">{{ $sec['section_name'] }}</th>
-                            <td data-label="Asignatura" class="px-4 py-3">{{ $sec['subject'] }}</td>
-                            <td data-label="Docente" class="px-4 py-3">{{ $sec['teacher'] }}</td>
-                            <td data-label="Aula" class="px-4 py-3">{{ $sec['classroom'] }}</td>
-                            <td data-label="Horario" class="px-4 py-3">{{ $sec['day_of_week'] }} · {{ $sec['start_time'] }} - {{ $sec['end_time'] }}</td>
-                            <td data-label="Tolerancia" class="px-4 py-3 font-semibold">{{ $sec['tolerance_minutes'] }} min</td>
-                            <td data-label="Estado" class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-[#d1fae5] text-[#065f46] font-bold">{{ $sec['status'] }}</span></td>
-                        </tr>
-                    @endforeach
+                <tbody id="coordOfferingsBody" class="divide-y divide-border-subtle">
+                    <tr><td colspan="6" class="py-6 px-4 text-center text-xs text-text-muted">Cargando secciones…</td></tr>
                 </tbody>
             </table>
         </div>
-        @include('partials.dashboard.table-pagination', ['perPage' => 4, 'ariaLabel' => 'Paginación de secciones ofertadas'])
     </div>
 
-    {{-- Panel 2: Control de períodos académicos --}}
-    <div id="coordPeriodsPanel" role="tabpanel" aria-labelledby="coordPeriodsTab" hidden class="hidden">
-        <div class="p-5 grid grid-cols-1 gap-4">
-            <div>
-                <h2 id="coordPeriodTitle" class="text-base font-extrabold text-unefa-navy">Períodos Académicos</h2>
-                <p class="text-xs text-text-muted mt-0.5">Actualiza la vigencia y disponibilidad de cada período académico.</p>
-            </div>
+    {{-- Panel 2: Asistencia de profesores --}}
+    <div id="coordAttendancePanel" role="tabpanel" aria-labelledby="coordAttendanceTab" hidden class="hidden">
+        <div class="px-5 py-4 border-b border-border-primary flex flex-wrap items-center justify-between gap-2">
+            <h2 id="coordAttendanceTitle" class="text-base font-extrabold text-unefa-navy">Asistencia de profesores</h2>
+            <span id="coordAttendanceBadge" class="px-2.5 py-1 rounded-full bg-[#d1fae5] text-[#065f46] text-xs font-extrabold">—</span>
+        </div>
+        <div class="coord-panel-body coord-table-wrap" tabindex="0" role="region" aria-labelledby="coordAttendanceTitle">
+            <table class="coord-table text-left text-xs">
+                <caption class="sr-only">Registro de asistencia de profesores a sus sesiones</caption>
+                <thead>
+                    <tr class="bg-bg-secondary border-b border-border-primary text-[0.7rem] font-extrabold uppercase tracking-wider text-text-muted">
+                        <th scope="col" class="py-3 px-4">Profesor</th>
+                        <th scope="col" class="py-3 px-4">Registro</th>
+                        <th scope="col" class="py-3 px-4">Estado</th>
+                    </tr>
+                </thead>
+                <tbody id="coordAttendanceBody" class="divide-y divide-border-subtle">
+                    <tr><td colspan="3" class="py-6 px-4 text-center text-xs text-text-muted">Cargando asistencia…</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
 
-            <div class="coord-two-col">
-                @foreach($periodos as $periodo)
-                    <article class="coord-panel rounded-xl border border-border-primary bg-bg-secondary p-4 gap-3">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <p class="text-xs font-bold text-text-muted uppercase">{{ $periodo['duration_weeks'] }} semanas · {{ $periodo['start_date'] }} al {{ $periodo['end_date'] }}</p>
-                                <h3 class="text-lg font-black text-unefa-navy mt-1">{{ $periodo['period_name'] }}</h3>
-                            </div>
-                            <span class="px-2.5 py-1 rounded-full text-xs font-extrabold shrink-0 {{ $periodo['status'] === 'Active' ? 'bg-[#d1fae5] text-[#065f46]' : 'bg-bg-tertiary text-text-muted' }}">
-                                {{ $periodo['status_label'] }}
-                            </span>
-                        </div>
-
-                        {{-- TODO(backend): conectar a controlador para actualizar academic_period.status --}}
-                        <form method="POST" action="{{ route('coordinador.periodos.estado') }}" class="coord-period-form">
-                            @csrf
-                            <input type="hidden" name="period_id" value="{{ $periodo['id'] }}">
-                            <select name="status" aria-label="Estado del periodo {{ $periodo['period_name'] }}" class="h-11 w-full rounded-lg border border-border-primary px-3 text-xs bg-white font-semibold">
-                                <option value="Active" @selected($periodo['status'] === 'Active')>Activo</option>
-                                <option value="Planned" @selected($periodo['status'] === 'Planned')>Planificado</option>
-                                <option value="Closed" @selected($periodo['status'] === 'Closed')>Cerrado</option>
-                            </select>
-                            <button type="submit" class="min-h-[2.75rem] px-4 py-2 rounded-lg bg-unefa-navy text-white text-xs font-extrabold cursor-pointer hover:bg-unefa-navy-soft whitespace-nowrap">
-                                Actualizar estado
-                            </button>
-                        </form>
-                    </article>
-                @endforeach
-            </div>
+    {{-- Panel 3: Docentes adscritos --}}
+    <div id="coordTeachersPanel" role="tabpanel" aria-labelledby="coordTeachersTab" hidden class="hidden">
+        <div class="px-5 py-4 border-b border-border-primary flex flex-wrap items-center justify-between gap-2">
+            <h2 id="coordTeachersTitle" class="text-base font-extrabold text-unefa-navy">Docentes con cátedra asignada</h2>
+        </div>
+        <div class="coord-panel-body coord-table-wrap" tabindex="0" role="region" aria-labelledby="coordTeachersTitle">
+            <table class="coord-table text-left text-xs">
+                <caption class="sr-only">Docentes asignados a asignaturas de la carrera</caption>
+                <thead>
+                    <tr class="bg-bg-secondary border-b border-border-primary text-[0.7rem] font-extrabold uppercase tracking-wider text-text-muted">
+                        <th scope="col" class="py-3 px-4">Docente</th>
+                        <th scope="col" class="py-3 px-4">Cédula</th>
+                        <th scope="col" class="py-3 px-4">Correo</th>
+                        <th scope="col" class="py-3 px-4">Asignaturas</th>
+                    </tr>
+                </thead>
+                <tbody id="coordTeachersBody" class="divide-y divide-border-subtle">
+                    <tr><td colspan="4" class="py-6 px-4 text-center text-xs text-text-muted">Cargando docentes…</td></tr>
+                </tbody>
+            </table>
         </div>
     </div>
 </section>
 
-{{-- Modal: Apertura de Sección y Asignación Docente --}}
-<dialog
-    id="coordNewSectionDialog"
-    closedby="any"
-    aria-labelledby="coordSectionFormTitle"
-    class="m-auto w-[min(94vw,36rem)] rounded-xl border-2 border-unefa-navy bg-white p-6 text-text-primary shadow-2xl"
->
-    <div class="flex items-start justify-between gap-4 pb-3 border-b border-border-primary">
-        <div>
-            <h2 id="coordSectionFormTitle" class="text-lg font-black text-unefa-navy">Apertura de Sección y Asignación Docente</h2>
-            <p class="text-xs text-text-muted mt-0.5">Registra una nueva sección asignando asignatura, docente, aula, bloque horario y tolerancia.</p>
-        </div>
-        <button type="button" data-close-dialog="coordNewSectionDialog" aria-label="Cerrar ventana" class="text-xl font-bold text-text-muted hover:text-unefa-navy bg-transparent border-0 cursor-pointer">×</button>
-    </div>
+<script>
+(function () {
+    'use strict';
 
-    {{-- TODO(backend): validar disponibilidad horaria y persistir en section y teacher_subject --}}
-    <form method="POST" action="{{ route('coordinador.secciones.store') }}" class="mt-4 unefa-modal-grid text-xs">
-        @csrf
-        <div>
-            <label for="secPeriodId" class="block font-bold text-text-secondary mb-1">Período Académico</label>
-            <select id="secPeriodId" name="period_id" required class="h-11 w-full rounded-lg border border-border-primary px-3 bg-white">
-                @foreach($periodos as $periodo)
-                    <option value="{{ $periodo['id'] }}">{{ $periodo['period_name'] }} ({{ $periodo['status_label'] }})</option>
-                @endforeach
-            </select>
-        </div>
-        <div>
-            <label for="secSubjectId" class="block font-bold text-text-secondary mb-1">Asignatura</label>
-            <select id="secSubjectId" name="subject_id" required class="h-11 w-full rounded-lg border border-border-primary px-3 bg-white">
-                <option value="1">Ingeniería de Software II</option>
-                <option value="2">Bases de Datos II</option>
-                <option value="3">Arquitectura de Software</option>
-            </select>
-        </div>
-        <div>
-            <label for="secTeacherId" class="block font-bold text-text-secondary mb-1">Docente Titular</label>
-            <select id="secTeacherId" name="teacher_id" required class="h-11 w-full rounded-lg border border-border-primary px-3 bg-white">
-                <option value="1">Prof. Elena Rivas</option>
-                <option value="2">Prof. Juan Blanco</option>
-                <option value="3">Prof. Ana Morales</option>
-            </select>
-        </div>
-        <div>
-            <label for="secName" class="block font-bold text-text-secondary mb-1">Código de Sección</label>
-            <input id="secName" name="section_name" type="text" required placeholder="Ej: 01S-2610-D1" class="h-11 w-full rounded-lg border border-border-primary px-3">
-        </div>
-        <div>
-            <label for="secClassroom" class="block font-bold text-text-secondary mb-1">Aula / Laboratorio</label>
-            <input id="secClassroom" name="classroom" type="text" required placeholder="Ej: Aula 04" class="h-11 w-full rounded-lg border border-border-primary px-3">
-        </div>
-        <div>
-            <label for="secDay" class="block font-bold text-text-secondary mb-1">Día de la Semana</label>
-            <select id="secDay" name="day_of_week" required class="h-11 w-full rounded-lg border border-border-primary px-3 bg-white">
-                <option value="Monday">Lunes</option>
-                <option value="Tuesday">Martes</option>
-                <option value="Wednesday">Miércoles</option>
-                <option value="Thursday">Jueves</option>
-                <option value="Friday">Viernes</option>
-                <option value="Saturday">Sábado</option>
-            </select>
-        </div>
-        <div>
-            <label for="secStartTime" class="block font-bold text-text-secondary mb-1">Hora de Inicio</label>
-            <input id="secStartTime" name="start_time" type="time" value="08:00" required class="h-11 w-full rounded-lg border border-border-primary px-3">
-        </div>
-        <div>
-            <label for="secEndTime" class="block font-bold text-text-secondary mb-1">Hora de Fin</label>
-            <input id="secEndTime" name="end_time" type="time" value="10:00" required class="h-11 w-full rounded-lg border border-border-primary px-3">
-        </div>
-        <div>
-            <label for="secTolerance" class="block font-bold text-text-secondary mb-1">Tolerancia (min)</label>
-            <input id="secTolerance" name="tolerance_minutes" type="number" min="0" max="60" value="15" required class="h-11 w-full rounded-lg border border-border-primary px-3">
-        </div>
+    // ── URLs con career_id si viene seleccionada ──────────────
+    var activeCareerId = @json($activeCareerId);
+    var careerQuery = activeCareerId ? ('?career_id=' + encodeURIComponent(activeCareerId)) : '';
 
-        <div class="coord-form-actions pt-2 border-t border-border-primary">
-            <button type="button" data-close-dialog="coordNewSectionDialog" class="min-h-[2.75rem] px-4 py-2 rounded-lg bg-white border border-border-primary text-unefa-navy font-bold cursor-pointer hover:bg-bg-secondary">
-                Cancelar
-            </button>
-            <button type="submit" class="min-h-[2.75rem] px-5 py-2 rounded-lg bg-unefa-navy text-white font-extrabold cursor-pointer hover:bg-unefa-navy-soft">
-                Guardar Sección
-            </button>
-        </div>
-    </form>
-</dialog>
+    var coursesEndpoint    = @json(url('/dashboard/coordinador/courses')) + careerQuery;
+    var attendanceEndpoint = @json(url('/dashboard/coordinador/teacher-attendances')) + careerQuery;
+
+    function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, function (c) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+    }
+
+    // ── Sesiones Ofertadas ────────────────────────────────────────
+    function renderOfferings(sections) {
+        var body = document.getElementById('coordOfferingsBody');
+        if (!body) return;
+        body.innerHTML = '';
+
+        if (!Array.isArray(sections) || sections.length === 0) {
+            body.innerHTML = '<tr><td colspan="6" class="py-6 px-4 text-center text-xs text-text-muted">No hay sesiones ofertadas en el período.</td></tr>';
+            return;
+        }
+
+        sections.forEach(function (c) {
+            var slots = c.schedule_slots || c.schedules || [];
+            var schedule = slots.map(function (s) {
+                return (s.day_of_week || '') + ' · ' + (s.start_time || '') + ' - ' + (s.end_time || '');
+            }).join(' / ') || 'Sin horario';
+
+            var teacher = (c.teacher_name || '').toString().trim() || 'Sin asignar';
+            var classroom = (c.classroom || '').toString().trim() || 'Por asignar';
+            var closedSessions = (c.closed_sessions != null ? c.closed_sessions : (c.sessions_count || 0));
+            var sessionsLabel = closedSessions + (closedSessions === 1 ? ' sesión' : ' sesiones');
+
+            var tr = document.createElement('tr');
+            tr.innerHTML =
+                '<th scope="row" class="py-3 px-4 font-mono font-bold text-unefa-blue whitespace-nowrap">' + esc(c.name) + '</th>' +
+                '<td class="py-3 px-4">' +
+                    '<span class="block font-semibold text-unefa-navy">' + esc(c.subject_name || '—') + '</span>' +
+                    (c.subject_code ? '<span class="block text-[0.68rem] font-mono text-text-muted mt-0.5">' + esc(c.subject_code) + '</span>' : '') +
+                '</td>' +
+                '<td class="py-3 px-4 text-text-secondary">' + esc(teacher) + '</td>' +
+                '<td class="py-3 px-4 text-text-secondary">' + esc(classroom) + '</td>' +
+                '<td class="py-3 px-4 text-text-secondary whitespace-nowrap">' + esc(schedule) + '</td>' +
+                '<td class="py-3 px-4"><span class="px-2 py-1 rounded text-[0.68rem] font-extrabold bg-[#d1fae5] text-[#065f46]">' + esc(sessionsLabel) + '</span></td>';
+            body.appendChild(tr);
+        });
+    }
+
+    // ── Docentes adscritos ────────────────────────────────────────
+    function renderTeachers(teachers) {
+        var body = document.getElementById('coordTeachersBody');
+        if (!body) return;
+        body.innerHTML = '';
+
+        if (!Array.isArray(teachers) || teachers.length === 0) {
+            body.innerHTML = '<tr><td colspan="4" class="py-6 px-4 text-center text-xs text-text-muted">No hay docentes adscritos.</td></tr>';
+            return;
+        }
+
+        teachers.forEach(function (t) {
+            var subjects = (t.assigned_sections || []).map(function (s) { return s.subject_name; }).filter(Boolean);
+            var uniqueSubjects = subjects.filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ');
+
+            var fullName = (t.full_name || t.name || '').toString().trim();
+            var cedula   = (t.id_number || t.cedula || '').toString().trim();
+            var displayName;
+            if (fullName !== '') {
+                displayName = fullName;
+            } else if (cedula !== '') {
+                displayName = 'C.I. ' + cedula;
+            } else {
+                displayName = 'Docente #' + (t.id || '');
+            }
+
+            var tr = document.createElement('tr');
+            tr.innerHTML =
+                '<th scope="row" class="py-3 px-4 font-bold text-unefa-navy">' + esc(displayName) + '</th>' +
+                '<td class="py-3 px-4 font-mono">' + esc(cedula || '—') + '</td>' +
+                '<td class="py-3 px-4 text-text-secondary">' + esc(t.email || '—') + '</td>' +
+                '<td class="py-3 px-4 text-text-secondary">' + esc(uniqueSubjects || 'Sin asignaturas') + '</td>';
+            body.appendChild(tr);
+        });
+    }
+
+    // ── Traducción de estado ──────────────────────────────────────
+    function translateAttendanceStatus(status) {
+        var raw = (status || '').toString().trim();
+        if (raw === '') return { label: '—', cls: 'bg-bg-tertiary text-text-muted' };
+
+        var lower = raw.toLowerCase();
+        if (lower === 'present' || lower === 'presente') {
+            return { label: 'Presente', cls: 'bg-[#d1fae5] text-[#065f46]' };
+        }
+        if (lower === 'late' || lower === 'tardanza' || lower === 'tarde') {
+            return { label: 'Tardanza', cls: 'bg-unefa-gold/20 text-unefa-gold-dark' };
+        }
+        if (lower === 'absent' || lower === 'ausente') {
+            return { label: 'Ausente', cls: 'bg-[#ffdad6] text-[#93000a]' };
+        }
+        if (lower === 'excused' || lower === 'justificado' || lower === 'justificada') {
+            return { label: 'Justificado', cls: 'bg-unefa-blue/20 text-unefa-blue' };
+        }
+        return { label: raw, cls: 'bg-bg-tertiary text-text-muted' };
+    }
+
+    // ── Asistencia docente ──────────────────────────────────────
+    function renderAttendance(attendances) {
+        var body = document.getElementById('coordAttendanceBody');
+        var badge = document.getElementById('coordAttendanceBadge');
+        if (!body) return;
+        body.innerHTML = '';
+
+        if (!Array.isArray(attendances) || attendances.length === 0) {
+            body.innerHTML = '<tr><td colspan="3" class="py-6 px-4 text-center text-xs text-text-muted">Sin registros de asistencia docente.</td></tr>';
+            if (badge) badge.textContent = '0 registros';
+            return;
+        }
+
+        if (badge) badge.textContent = attendances.length + ' registros';
+
+        attendances.slice(0, 10).forEach(function (a) {
+            var firstName = (a.first_name || '').toString().trim();
+            var lastName  = (a.last_name  || '').toString().trim();
+            var fullName  = (firstName + ' ' + lastName).trim();
+            var cedula    = (a.id_number || '').toString().trim();
+
+            var displayName;
+            if (fullName !== '') {
+                displayName = fullName;
+            } else if (cedula !== '') {
+                displayName = 'C.I. ' + cedula;
+            } else {
+                displayName = 'Docente #' + (a.teacher_id || '');
+            }
+
+            var showCedulaBelow = fullName !== '' && cedula !== '';
+
+            var statusInfo = translateAttendanceStatus(a.attendance_status);
+
+            var whenRaw = (a.recorded_at || a.attendance_date || '').toString().trim();
+            var whenLabel = '—';
+            if (whenRaw !== '') {
+                try {
+                    var iso = whenRaw.replace(' ', 'T');
+                    var d = new Date(iso);
+                    if (!isNaN(d.getTime())) {
+                        whenLabel = d.toLocaleString('es-VE', {
+                            year: 'numeric', month: '2-digit', day: '2-digit',
+                            hour: '2-digit', minute: '2-digit'
+                        });
+                    } else {
+                        whenLabel = whenRaw;
+                    }
+                } catch (e) {
+                    whenLabel = whenRaw;
+                }
+            }
+
+            var tr = document.createElement('tr');
+            tr.innerHTML =
+                '<th scope="row" class="py-3 px-4">' +
+                    '<span class="block font-bold text-unefa-navy">' + esc(displayName) + '</span>' +
+                    (showCedulaBelow
+                        ? '<span class="block mt-0.5 font-mono text-[0.68rem] text-text-muted">' + esc(cedula) + '</span>'
+                        : '') +
+                '</th>' +
+                '<td class="py-3 px-4 text-text-secondary">' + esc(whenLabel) + '</td>' +
+                '<td class="py-3 px-4"><span class="px-2 py-1 rounded text-[0.68rem] font-extrabold ' + statusInfo.cls + '">' + esc(statusInfo.label) + '</span></td>';
+            body.appendChild(tr);
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        // Pestañas
+        document.querySelectorAll('[data-tabs] .tab-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var tabs = btn.closest('[data-tabs]');
+                if (!tabs) return;
+                tabs.querySelectorAll('.tab-btn').forEach(function (b) {
+                    var on = b === btn;
+                    b.setAttribute('aria-selected', on ? 'true' : 'false');
+                    b.tabIndex = on ? 0 : -1;
+                });
+                tabs.querySelectorAll('[role="tabpanel"]').forEach(function (p) {
+                    p.hidden = p.id !== btn.getAttribute('aria-controls');
+                    p.classList.toggle('hidden', p.id !== btn.getAttribute('aria-controls'));
+                });
+            });
+        });
+
+        // Fetch de cursos (con career_id si aplica)
+        fetch(coursesEndpoint, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (json) {
+                if (!json) return;
+                if (Array.isArray(json.sections)) renderOfferings(json.sections);
+                if (Array.isArray(json.teachers)) renderTeachers(json.teachers);
+            })
+            .catch(function () {
+                renderOfferings([]);
+                renderTeachers([]);
+            });
+
+        // Fetch de asistencia docente (con career_id si aplica)
+        fetch(attendanceEndpoint, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (json) {
+                if (!json) return;
+                var list = json.data || json.attendances || json;
+                if (Array.isArray(list)) renderAttendance(list);
+            })
+            .catch(function () {});
+    });
+})();
+</script>

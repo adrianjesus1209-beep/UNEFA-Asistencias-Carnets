@@ -18,9 +18,16 @@ final class AuthMessages
         ];
     }
 
+    /**
+     * Mensaje cuando la cuenta o IP está bloqueada por rate limiting.
+     * Se muestra tras 3 intentos fallidos (cuenta/combo) o 10 intentos (IP).
+     * El bloqueo dura 10 minutos y se desbloquea automáticamente.
+     */
     public static function tooManyAttempts(int $minutes): string
     {
-        return "Demasiados intentos fallidos. Intente nuevamente en {$minutes} minuto(s).";
+        $minutos = $minutes === 1 ? '1 minuto' : "{$minutes} minutos";
+
+        return "Cuenta bloqueada temporalmente por demasiados intentos fallidos. Intente nuevamente en {$minutos}.";
     }
 
     public static function invalidCredentials(): string

@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\ApiException;
+use App\Http\Middleware\EnforceActiveRole;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Models\UserAccount;
@@ -24,8 +25,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
 
         $middleware->alias([
-            'active.user' => EnsureUserIsActive::class,
-            'role'        => EnsureRole::class,
+            'active.user'  => EnsureUserIsActive::class,
+            'role'         => EnsureRole::class,
+            'enforce.role' => EnforceActiveRole::class, // 👈 NUEVO
         ]);
 
         $middleware->redirectGuestsTo(fn (Request $request) => route('login'));
@@ -49,72 +51,5 @@ return Application::configure(basePath: dirname(__DIR__))
         });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->shouldRenderJsonWhen(function (Request $request, Throwable $e): bool {
-            return $request->is('api/*') || $request->expectsJson();
-        });
-
-        // ApiException → JSON estructurado { ok, code, message, errors }
-        $exceptions->render(function (ApiException $e, Request $request) {
-            if ($request->is('api/*') || $request->expectsJson()) {
-                return response()->json([
-                    'ok'      => false,
-                    'code'    => $e->codeError(),
-                    'message' => $e->getMessage(),
-                    'errors'  => $e->errors(),
-                ], $e->statusCode());
-            }
-            return null; // deja que Laravel use su render HTML por defecto
-        });
-
-        // ValidationException → JSON estructurado
-        $exceptions->render(function (ValidationException $e, Request $request) {
-            if ($request->is('api/*') || $request->expectsJson()) {
-                return response()->json([
-                    'ok'      => false,
-                    'code'    => 'VALIDATION_ERROR',
-                    'message' => $e->getMessage(),
-                    'errors'  => $e->errors(),
-                ], 422);
-            }
-            return null;
-        });
-
-        // AuthenticationException → JSON
-        $exceptions->render(function (AuthenticationException $e, Request $request) {
-            if ($request->is('api/*') || $request->expectsJson()) {
-                return response()->json([
-                    'ok'      => false,
-                    'code'    => 'UNAUTHORIZED',
-                    'message' => 'No autenticado.',
-                    'errors'  => [],
-                ], 401);
-            }
-            return null;
-        });
-
-        // ModelNotFoundException → JSON
-        $exceptions->render(function (ModelNotFoundException $e, Request $request) {
-            if ($request->is('api/*') || $request->expectsJson()) {
-                return response()->json([
-                    'ok'      => false,
-                    'code'    => 'NOT_FOUND',
-                    'message' => 'Recurso no encontrado.',
-                    'errors'  => [],
-                ], 404);
-            }
-            return null;
-        });
-
-        // NotFoundHttpException → JSON
-        $exceptions->render(function (NotFoundHttpException $e, Request $request) {
-            if ($request->is('api/*') || $request->expectsJson()) {
-                return response()->json([
-                    'ok'      => false,
-                    'code'    => 'NOT_FOUND',
-                    'message' => 'Ruta no encontrada.',
-                    'errors'  => [],
-                ], 404);
-            }
-            return null;
-        });
+        
     })->create();

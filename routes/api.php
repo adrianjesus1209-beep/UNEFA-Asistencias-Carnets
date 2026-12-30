@@ -33,7 +33,7 @@ Route::get('/v1/health', function () {
     ])
         ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
         ->header('Pragma', 'no-cache');
-})->name('api.health.public');
+})->middleware('throttle:60,1')->name('api.health.public');
 
 Route::get('/v1/academic-period/active', function () {
     $period = DB::table('academic_period')
@@ -49,7 +49,7 @@ Route::get('/v1/academic-period/active', function () {
     ])
         ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
         ->header('Pragma', 'no-cache');
-})->name('api.academic-period.active');
+})->middleware('throttle:60,1')->name('api.academic-period.active');
 
 Route::get('/v1/careers', function (CareerDAOInterface $careerDAO) {
     $careers = $careerDAO->all()->map(fn ($career) => [
@@ -62,12 +62,14 @@ Route::get('/v1/careers', function (CareerDAOInterface $careerDAO) {
         'ok'      => true,
         'careers' => $careers,
     ]);
-})->name('api.careers.index');
+})->middleware('throttle:60,1')->name('api.careers.index');
 
 Route::post('/v1/auth/register', RegisterController::class)
+    ->middleware('throttle:5,1')
     ->name('api.auth.register');
 
 Route::post('/v1/auth/login', LoginController::class)
+    ->middleware('throttle:10,1')
     ->name('api.login');
 
 // ============================================================
@@ -76,12 +78,14 @@ Route::post('/v1/auth/login', LoginController::class)
 // (Cámara, Google Lens, etc.) la abre y devuelve los metadatos.
 // ============================================================
 Route::post('/v1/carnet/scan-info', [CarnetController::class, 'scanInfo'])
+    ->middleware('throttle:30,1')
     ->name('api.carnet.scan_info');
 
 Route::get('/v1/carnet/scan-info', [CarnetController::class, 'scanInfo'])
+    ->middleware('throttle:30,1')
     ->name('api.carnet.scan_info.get');
 
-Route::prefix('v1/auth/recovery')->group(function () {
+Route::prefix('v1/auth/recovery')->middleware('throttle:5,1')->group(function () {
     Route::post('/check-cedula', [RecoveryController::class, 'checkCedula'])
         ->name('api.auth.recovery.check_cedula');
 
@@ -95,7 +99,7 @@ Route::prefix('v1/auth/recovery')->group(function () {
         ->name('api.auth.recovery.director_code');
 });
 
-Route::middleware(['auth:sanctum', 'active.user'])
+Route::middleware(['auth:sanctum', 'active.user', 'throttle:60,1'])
     ->prefix('v1')
     ->group(function () {
 
