@@ -1,17 +1,5 @@
 <?php
 
-/**
- * Migracion 1: Modulo de seguridad, roles, permisos y autenticacion.
- *
- * Crea las tablas base del sistema de usuarios:
- * - system_role, permission y role_permission: catalogo de roles y permisos.
- * - profile: datos personales, semestre actual y bandera de materias arrastradas.
- * - user_account: credenciales de acceso y codigo QR unico permanente por persona.
- * - user_role: asignacion de multiples roles por usuario y carnet por cada rol.
- * - security_question, user_security_answer y verification_code: recuperacion y 2FA.
- * - document_registration: carga y validacion de expedientes de estudiantes.
- */
-
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -52,7 +40,7 @@ return new class extends Migration
         Schema::create('profile', function (Blueprint $table) {
             $table->increments('id');
             $table->unsignedInteger('career_id')->nullable()->index('idx_profile_career');
-            $table->string('id_number', 20)->unique('uniq_id_number');
+            $table->string('id_number', 20);
             $table->string('id_type', 2)->default('V');
             $table->string('first_name', 50);
             $table->string('middle_name', 50)->nullable();
@@ -67,6 +55,7 @@ return new class extends Migration
             $table->timestamp('created_at')->useCurrent();
             $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
 
+            $table->unique(['id_type', 'id_number'], 'uniq_id_type_id_number');
             $table->index(['current_semester', 'has_dragged_subjects'], 'idx_profile_semester');
         });
 
@@ -77,6 +66,10 @@ return new class extends Migration
             $table->string('email', 100)->unique('uniq_email');
             $table->string('password_hash', 255);
             $table->string('qr_token', 128)->unique('uniq_user_qr_token');
+            $table->string('security_token_hash', 64)->nullable()->unique('uniq_user_security_token');
+            $table->string('security_token_prefix', 16)->nullable();
+            $table->dateTime('security_token_rotated_at')->nullable();
+            $table->dateTime('security_token_revoked_at')->nullable();
             $table->string('security_pin_hash', 255)->nullable();
             $table->dateTime('pin_expires_at')->nullable()->index('idx_user_pin_expiration');
             $table->dateTime('pin_updated_at')->nullable();
@@ -100,6 +93,7 @@ return new class extends Migration
             $table->dateTime('credential_issued_at')->nullable();
             $table->dateTime('credential_expires_at')->nullable();
             $table->timestamp('assigned_at')->useCurrent();
+            $table->timestamps();
 
             $table->unique(['user_id', 'role_id'], 'uniq_user_role');
             $table->index(['role_id', 'is_active'], 'idx_ur_role_active');
