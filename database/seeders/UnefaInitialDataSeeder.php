@@ -7,14 +7,16 @@
  * - 5 roles jerarquicos (Super Administrator, Director, Academic Coordinator, Teacher, Student).
  * - 11 permisos del sistema y sus 24 asignaciones por rol.
  * - 5 preguntas de seguridad por defecto.
- * - Carrera inicial (Ingenieria de Sistemas) y periodo academico activo (2026-1).
- * - Cuenta de administrador base (usuario: admin / clave inicial: admin123) con su carnet.
+ * - Carrera inicial (Ingenieria de Sistemas), periodo academico activo (2026-1) y asignatura base.
+ * - 5 cuentas de usuario (una por cada rol) con clave inicial Unefa#2026 y sus carnets.
+ * - Codigos 2FA iniciales para Super Administrator (111111) y Director (222222).
  */
 
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class UnefaInitialDataSeeder extends Seeder
 {
@@ -122,50 +124,239 @@ class UnefaInitialDataSeeder extends Seeder
             ],
         ]);
 
-        // Usuario Administrador Base (admin / admin123)
+        DB::table('subject')->insertOrIgnore([
+            [
+                'id' => 1,
+                'career_id' => 1,
+                'subject_code' => 'MAT-101',
+                'subject_name' => 'Matematica I',
+                'semester' => 1,
+                'credit_units' => 4,
+                'display_order' => 1,
+            ],
+        ]);
+
+        $passwordHash = Hash::make('Unefa#2026');
+
+        // Perfiles base para cada rol
         DB::table('profile')->insertOrIgnore([
             [
                 'id' => 1,
                 'career_id' => 1,
-                'id_number' => '00000000',
+                'id_number' => '10000001',
                 'id_type' => 'V',
-                'first_name' => 'Administrador',
-                'middle_name' => 'Principal',
-                'last_name' => 'Sistemas',
-                'second_last_name' => 'UNEFA',
+                'first_name' => 'Carlos',
+                'middle_name' => 'Eduardo',
+                'last_name' => 'Mendoza',
+                'second_last_name' => 'Rivas',
                 'current_semester' => 1,
                 'has_dragged_subjects' => false,
                 'address' => 'Sede Central UNEFA',
-                'phone' => '04120000000',
+                'phone' => '04120000001',
                 'job_title' => 'Super Administrador TI',
-                'profile_picture' => 'default.svg',
+                'profile_picture' => null,
+            ],
+            [
+                'id' => 2,
+                'career_id' => 1,
+                'id_number' => '10000002',
+                'id_type' => 'V',
+                'first_name' => 'Roberto',
+                'middle_name' => 'Antonio',
+                'last_name' => 'Salazar',
+                'second_last_name' => 'Pena',
+                'current_semester' => 1,
+                'has_dragged_subjects' => false,
+                'address' => 'Sede Central UNEFA',
+                'phone' => '04120000002',
+                'job_title' => 'Director de Nucleo',
+                'profile_picture' => null,
+            ],
+            [
+                'id' => 3,
+                'career_id' => 1,
+                'id_number' => '10000003',
+                'id_type' => 'V',
+                'first_name' => 'Maria',
+                'middle_name' => 'Fernanda',
+                'last_name' => 'Castillo',
+                'second_last_name' => 'Gomez',
+                'current_semester' => 1,
+                'has_dragged_subjects' => false,
+                'address' => 'Sede Central UNEFA',
+                'phone' => '04120000003',
+                'job_title' => 'Coordinadora Academica',
+                'profile_picture' => null,
+            ],
+            [
+                'id' => 4,
+                'career_id' => 1,
+                'id_number' => '10000004',
+                'id_type' => 'V',
+                'first_name' => 'Jose',
+                'middle_name' => 'Gregorio',
+                'last_name' => 'Herrera',
+                'second_last_name' => 'Ruiz',
+                'current_semester' => 1,
+                'has_dragged_subjects' => false,
+                'address' => 'Sede Central UNEFA',
+                'phone' => '04120000004',
+                'job_title' => 'Docente Titular',
+                'profile_picture' => null,
+            ],
+            [
+                'id' => 5,
+                'career_id' => 1,
+                'id_number' => '10000005',
+                'id_type' => 'V',
+                'first_name' => 'Luis',
+                'middle_name' => 'Alejandro',
+                'last_name' => 'Torres',
+                'second_last_name' => 'Diaz',
+                'current_semester' => 1,
+                'has_dragged_subjects' => false,
+                'address' => 'Sede Central UNEFA',
+                'phone' => '04120000005',
+                'job_title' => 'Estudiante Regular',
+                'profile_picture' => null,
             ],
         ]);
 
+        // Cuentas de acceso (Clave para todos: Unefa#2026)
         DB::table('user_account')->insertOrIgnore([
             [
-                'id' => 1,
-                'profile_id' => 1,
-                'username' => 'admin',
-                'email' => 'admin@unefa.edu.ve',
-                'password_hash' => '$2y$10$peaPjpuh3tDAveT2cTWmYuiAZETwJgHADt26P.O71DxxGoN/Be0D.',
-                'qr_token' => 'UNEFA-QR-V00000000',
-                'security_pin_hash' => null,
-                'pin_expires_at' => null,
-                'pin_updated_at' => null,
-                'status' => 'Approved',
+            'id' => 1,
+            'profile_id' => 1,
+            'username' => 'superadmin',
+            'email' => 'superadmin@unefa.edu.ve',
+            'password_hash' => $passwordHash,
+            'qr_token' => 'UNEFA-QR-V10000001',
+            'security_pin_hash' => null,
+            'pin_expires_at' => null,
+            'pin_updated_at' => null,
+            'status' => 'Approved',
+            ],
+            [
+            'id' => 2,
+            'profile_id' => 2,
+            'username' => 'director',
+            'email' => 'director@unefa.edu.ve',
+            'password_hash' => $passwordHash,
+            'qr_token' => 'UNEFA-QR-V10000002',
+            'security_pin_hash' => null,
+            'pin_expires_at' => null,
+            'pin_updated_at' => null,
+            'status' => 'Approved',
+            ],
+            [
+            'id' => 3,
+            'profile_id' => 3,
+            'username' => 'coordinador',
+            'email' => 'coordinador@unefa.edu.ve',
+            'password_hash' => $passwordHash,
+            'qr_token' => 'UNEFA-QR-V10000003',
+            'security_pin_hash' => null,
+            'pin_expires_at' => null,
+            'pin_updated_at' => null,
+            'status' => 'Approved',
+            ],
+            [
+            'id' => 4,
+            'profile_id' => 4,
+            'username' => 'docente',
+            'email' => 'docente@unefa.edu.ve',
+            'password_hash' => $passwordHash,
+            'qr_token' => 'UNEFA-QR-V10000004',
+            'security_pin_hash' => null,
+            'pin_expires_at' => null,
+            'pin_updated_at' => null,
+            'status' => 'Approved',
+            ],
+            [
+            'id' => 5,
+            'profile_id' => 5,
+            'username' => 'estudiante',
+            'email' => 'estudiante@unefa.edu.ve',
+            'password_hash' => $passwordHash,
+            'qr_token' => 'UNEFA-QR-V10000005',
+            'security_pin_hash' => null,
+            'pin_expires_at' => null,
+            'pin_updated_at' => null,
+            'status' => 'Approved',
             ],
         ]);
 
+        // Vincular Coordinador (ID 3) a Ingenieria de Sistemas
+        DB::table('career')->where('id', 1)->update(['coordinator_id' => 3]);
+        $now = now();
+        $expires = now()->addYear();
         DB::table('user_role')->insertOrIgnore([
             [
-                'id' => 1,
-                'user_id' => 1,
-                'role_id' => 1,
-                'is_active' => true,
-                'credential_number' => 'CARNET-ADMIN-0001',
-                'credential_issued_at' => now(),
-                'credential_expires_at' => now()->addYear(),
+            'id' => 1,
+            'user_id' => 1,
+            'role_id' => 1,
+            'is_active' => true,
+            'credential_number' => 'CARNET-ADMIN-0001',
+            'credential_issued_at' => $now,
+            'credential_expires_at' => $expires,
+            ],
+            [
+            'id' => 2,
+            'user_id' => 2,
+            'role_id' => 2,
+            'is_active' => true,
+            'credential_number' => 'CARNET-DIR-0002',
+            'credential_issued_at' => $now,
+            'credential_expires_at' => $expires,
+            ],
+            [
+            'id' => 3,
+            'user_id' => 3,
+            'role_id' => 3,
+            'is_active' => true,
+            'credential_number' => 'CARNET-COORD-0003',
+            'credential_issued_at' => $now,
+            'credential_expires_at' => $expires,
+            ],
+            [
+            'id' => 4,
+            'user_id' => 4,
+            'role_id' => 4,
+            'is_active' => true,
+            'credential_number' => 'CARNET-DOC-0004',
+            'credential_issued_at' => $now,
+            'credential_expires_at' => $expires,
+            ],
+            [
+            'id' => 5,
+            'user_id' => 5,
+            'role_id' => 5,
+            'is_active' => true,
+            'credential_number' => 'CARNET-EST-0005',
+            'credential_issued_at' => $now,
+            'credential_expires_at' => $expires,
+            ],
+        ]);
+
+        // Codigos 2FA iniciales para Super Administrator (111111) y Director (222222)
+        DB::table('verification_code')->insertOrIgnore([
+            [
+            'id' => 1,
+            'user_id' => 1,
+            'code' => '111111',
+            'code_type' => '2FA_Login',
+            'expires_at' => now()->addDays(180),
+            'is_used' => false,
+            'created_at' => $now,
+            ],
+            [
+            'id' => 2,
+            'user_id' => 2,
+            'code' => '222222',
+            'code_type' => '2FA_Login',
+            'expires_at' => now()->addDays(180),
+            'is_used' => false,
+            'created_at' => $now,
             ],
         ]);
     }

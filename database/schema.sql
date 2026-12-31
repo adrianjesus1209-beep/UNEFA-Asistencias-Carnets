@@ -4,7 +4,7 @@
 -- ========================================================
 
 CREATE DATABASE IF NOT EXISTS attendance_credential_db
-CHARACTER SET utf8mb4 
+CHARACTER SET utf8mb4
 COLLATE utf8mb4_unicode_ci;
 
 USE attendance_credential_db;
@@ -50,6 +50,17 @@ CREATE TABLE IF NOT EXISTS role_permission (
     CONSTRAINT fk_rp_permission FOREIGN KEY (permission_id) REFERENCES permission (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Carreras (Definida antes de profile para mantener integridad sin ALTER TABLE) --
+CREATE TABLE IF NOT EXISTS career (
+    id INT NOT NULL AUTO_INCREMENT,
+    career_code VARCHAR(20) NOT NULL,
+    career_name VARCHAR(100) NOT NULL,
+    coordinator_id INT DEFAULT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uniq_career_code (career_code),
+    KEY idx_career_coordinator (coordinator_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Perfiles de usuario y control de avance de semestre --
 CREATE TABLE IF NOT EXISTS profile (
     id INT NOT NULL AUTO_INCREMENT,
@@ -69,12 +80,13 @@ CREATE TABLE IF NOT EXISTS profile (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    UNIQUE KEY uniq_id_number (id_number),
+    UNIQUE KEY uniq_id_type_id_number (id_type, id_number),
     KEY idx_profile_career (career_id),
-    KEY idx_profile_semester (current_semester, has_dragged_subjects)
+    KEY idx_profile_semester (current_semester, has_dragged_subjects),
+    CONSTRAINT fk_profile_career FOREIGN KEY (career_id) REFERENCES career (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Cuentas de acceso y QR unico permanente --
+-- Cuentas de acceso, QR unico permanente y tokens de seguridad --
 CREATE TABLE IF NOT EXISTS user_account (
     id INT NOT NULL AUTO_INCREMENT,
     profile_id INT NOT NULL,
@@ -82,6 +94,10 @@ CREATE TABLE IF NOT EXISTS user_account (
     email VARCHAR(100) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     qr_token VARCHAR(128) NOT NULL,
+    security_token_hash VARCHAR(64) DEFAULT NULL,
+    security_token_prefix VARCHAR(16) DEFAULT NULL,
+    security_token_rotated_at DATETIME DEFAULT NULL,
+    security_token_revoked_at DATETIME DEFAULT NULL,
     security_pin_hash VARCHAR(255) DEFAULT NULL,
     pin_expires_at DATETIME DEFAULT NULL,
     pin_updated_at DATETIME DEFAULT NULL,
@@ -93,10 +109,15 @@ CREATE TABLE IF NOT EXISTS user_account (
     UNIQUE KEY uniq_email (email),
     UNIQUE KEY uniq_profile_id (profile_id),
     UNIQUE KEY uniq_user_qr_token (qr_token),
+    UNIQUE KEY uniq_user_security_token (security_token_hash),
     KEY idx_user_status (status),
     KEY idx_user_pin_expiration (pin_expires_at),
     CONSTRAINT fk_user_profile FOREIGN KEY (profile_id) REFERENCES profile (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Relacion de coordinador en carrera (creada tras user_account) --
+ALTER TABLE career
+    ADD CONSTRAINT fk_career_coordinator FOREIGN KEY (coordinator_id) REFERENCES user_account (id) ON DELETE SET NULL;
 
 -- Roles asignados por usuario y emision de carnet por cada rol --
 CREATE TABLE IF NOT EXISTS user_role (
@@ -108,12 +129,32 @@ CREATE TABLE IF NOT EXISTS user_role (
     credential_issued_at DATETIME DEFAULT NULL,
     credential_expires_at DATETIME DEFAULT NULL,
     assigned_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uniq_user_role (user_id, role_id),
     UNIQUE KEY uniq_credential_number (credential_number),
     KEY idx_ur_role_active (role_id, is_active),
     CONSTRAINT fk_ur_user FOREIGN KEY (user_id) REFERENCES user_account (id) ON DELETE CASCADE,
     CONSTRAINT fk_ur_role FOREIGN KEY (role_id) REFERENCES system_role (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tokens de autenticacion API (Laravel Sanctum) --
+CREATE TABLE IF NOT EXISTS personal_access_tokens (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    tokenable_type VARCHAR(255) NOT NULL,
+    tokenable_id BIGINT UNSIGNED NOT NULL,
+    name TEXT NOT NULL,
+    token VARCHAR(64) NOT NULL,
+    abilities TEXT DEFAULT NULL,
+    last_used_at TIMESTAMP NULL DEFAULT NULL,
+    expires_at TIMESTAMP NULL DEFAULT NULL,
+    created_at TIMESTAMP NULL DEFAULT NULL,
+    updated_at TIMESTAMP NULL DEFAULT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY personal_access_tokens_token_unique (token),
+    KEY personal_access_tokens_tokenable_type_tokenable_id_index (tokenable_type, tokenable_id),
+    KEY personal_access_tokens_expires_at_index (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Preguntas de seguridad --
@@ -136,7 +177,7 @@ CREATE TABLE IF NOT EXISTS user_security_answer (
     CONSTRAINT fk_answer_question FOREIGN KEY (question_id) REFERENCES security_question (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Codigos de verificacion por correo --
+-- Codigos de verificacion por correo / 2FA --
 CREATE TABLE IF NOT EXISTS verification_code (
     id INT NOT NULL AUTO_INCREMENT,
     user_id INT NOT NULL,
@@ -170,21 +211,6 @@ CREATE TABLE IF NOT EXISTS document_registration (
 -- ========================================================
 -- 2. MODULO ACADEMICO Y PENSUM
 -- ========================================================
-
--- Carreras --
-CREATE TABLE IF NOT EXISTS career (
-    id INT NOT NULL AUTO_INCREMENT,
-    career_code VARCHAR(20) NOT NULL,
-    career_name VARCHAR(100) NOT NULL,
-    coordinator_id INT DEFAULT NULL,
-    PRIMARY KEY (id),
-    UNIQUE KEY uniq_career_code (career_code),
-    KEY idx_career_coordinator (coordinator_id),
-    CONSTRAINT fk_career_coordinator FOREIGN KEY (coordinator_id) REFERENCES user_account (id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-ALTER TABLE profile
-    ADD CONSTRAINT fk_profile_career FOREIGN KEY (career_id) REFERENCES career (id) ON DELETE SET NULL;
 
 -- Asignaturas --
 CREATE TABLE IF NOT EXISTS subject (
@@ -263,16 +289,16 @@ CREATE TABLE IF NOT EXISTS teacher_subject (
     CONSTRAINT fk_ts_assigned_by FOREIGN KEY (assigned_by_id) REFERENCES user_account (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Secciones y horarios --
+-- Secciones (teacher_id permite NULL cuando no hay docente asignado o se remueve) --
 CREATE TABLE IF NOT EXISTS section (
     id INT NOT NULL AUTO_INCREMENT,
     subject_id INT NOT NULL,
-    teacher_id INT NOT NULL,
+    teacher_id INT DEFAULT NULL,
     period_id INT NOT NULL,
     section_name VARCHAR(30) NOT NULL,
-    day_of_week ENUM('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday') NOT NULL DEFAULT 'Monday',
-    start_time TIME NOT NULL DEFAULT '08:00:00',
-    end_time TIME NOT NULL DEFAULT '10:00:00',
+    day_of_week ENUM('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday') DEFAULT NULL,
+    start_time TIME DEFAULT NULL,
+    end_time TIME DEFAULT NULL,
     tolerance_minutes TINYINT UNSIGNED NOT NULL DEFAULT 15,
     classroom VARCHAR(50) NOT NULL DEFAULT 'Aula 01',
     status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
@@ -282,8 +308,22 @@ CREATE TABLE IF NOT EXISTS section (
     KEY idx_section_period_status (period_id, status),
     KEY idx_section_schedule (day_of_week, start_time),
     CONSTRAINT fk_section_subject FOREIGN KEY (subject_id) REFERENCES subject (id) ON DELETE CASCADE,
-    CONSTRAINT fk_section_teacher FOREIGN KEY (teacher_id) REFERENCES user_account (id) ON DELETE CASCADE,
+    CONSTRAINT fk_section_teacher FOREIGN KEY (teacher_id) REFERENCES user_account (id) ON DELETE SET NULL,
     CONSTRAINT fk_section_period FOREIGN KEY (period_id) REFERENCES academic_period (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Horarios multiples por seccion --
+CREATE TABLE IF NOT EXISTS section_schedule (
+    id INT NOT NULL AUTO_INCREMENT,
+    section_id INT NOT NULL,
+    day_of_week ENUM('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday') NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    classroom VARCHAR(50) NOT NULL DEFAULT 'Aula 01',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_sec_sched_day_time (section_id, day_of_week, start_time, end_time),
+    CONSTRAINT fk_sec_sched_section FOREIGN KEY (section_id) REFERENCES section (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Inscripciones por seccion y control de materias arrastradas --
@@ -319,7 +359,7 @@ CREATE TABLE IF NOT EXISTS class_session (
     id INT NOT NULL AUTO_INCREMENT,
     section_id INT NOT NULL,
     period_id INT NOT NULL,
-    opened_by_id INT NOT NULL,
+    opened_by_id INT DEFAULT NULL,
     session_date DATE NOT NULL,
     start_time TIME DEFAULT NULL,
     end_time TIME DEFAULT NULL,
@@ -336,14 +376,16 @@ CREATE TABLE IF NOT EXISTS class_session (
     KEY idx_session_opener (opened_by_id),
     CONSTRAINT fk_session_section FOREIGN KEY (section_id) REFERENCES section (id) ON DELETE CASCADE,
     CONSTRAINT fk_session_period FOREIGN KEY (period_id) REFERENCES academic_period (id) ON DELETE CASCADE,
-    CONSTRAINT fk_session_opener FOREIGN KEY (opened_by_id) REFERENCES user_account (id) ON DELETE CASCADE
+    CONSTRAINT fk_session_opener FOREIGN KEY (opened_by_id) REFERENCES user_account (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Asistencias por sesion --
+-- Asistencias de estudiantes por sesion --
 CREATE TABLE IF NOT EXISTS attendance (
     id INT NOT NULL AUTO_INCREMENT,
     session_id INT NOT NULL,
     student_id INT NOT NULL,
+    attendance_date DATE DEFAULT NULL,
+    day_of_week VARCHAR(20) DEFAULT NULL,
     registered_by_id INT DEFAULT NULL,
     attendance_status ENUM('Present', 'Absent', 'Excused', 'Late') NOT NULL DEFAULT 'Present',
     registration_method ENUM('QR', 'Manual') NOT NULL DEFAULT 'QR',
@@ -357,6 +399,34 @@ CREATE TABLE IF NOT EXISTS attendance (
     CONSTRAINT fk_attendance_session FOREIGN KEY (session_id) REFERENCES class_session (id) ON DELETE CASCADE,
     CONSTRAINT fk_attendance_student FOREIGN KEY (student_id) REFERENCES user_account (id) ON DELETE CASCADE,
     CONSTRAINT fk_attendance_registrar FOREIGN KEY (registered_by_id) REFERENCES user_account (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Asistencias de docentes por sesion --
+CREATE TABLE IF NOT EXISTS teacher_attendance (
+    id INT NOT NULL AUTO_INCREMENT,
+    session_id INT DEFAULT NULL,
+    teacher_id INT NOT NULL,
+    career_id INT DEFAULT NULL,
+    period_id INT DEFAULT NULL,
+    section_id INT DEFAULT NULL,
+    attendance_date DATE DEFAULT NULL,
+    day_of_week VARCHAR(20) DEFAULT NULL,
+    registered_by_id INT DEFAULT NULL,
+    attendance_status ENUM('Present', 'Absent', 'Excused', 'Late') NOT NULL DEFAULT 'Present',
+    registration_method ENUM('QR', 'Manual') NOT NULL DEFAULT 'Manual',
+    observation VARCHAR(255) DEFAULT NULL,
+    recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uniq_teacher_session (session_id, teacher_id),
+    KEY idx_ta_teacher_status (teacher_id, attendance_status),
+    KEY idx_teacher_attendance_date (attendance_date),
+    CONSTRAINT fk_ta_session FOREIGN KEY (session_id) REFERENCES class_session (id) ON DELETE CASCADE,
+    CONSTRAINT fk_ta_teacher FOREIGN KEY (teacher_id) REFERENCES user_account (id) ON DELETE CASCADE,
+    CONSTRAINT fk_ta_career FOREIGN KEY (career_id) REFERENCES career (id) ON DELETE SET NULL,
+    CONSTRAINT fk_ta_period FOREIGN KEY (period_id) REFERENCES academic_period (id) ON DELETE SET NULL,
+    CONSTRAINT fk_ta_section FOREIGN KEY (section_id) REFERENCES section (id) ON DELETE SET NULL,
+    CONSTRAINT fk_ta_registrar FOREIGN KEY (registered_by_id) REFERENCES user_account (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ========================================================
@@ -387,41 +457,6 @@ CREATE TABLE IF NOT EXISTS failed_attempt (
     attempted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_failed_lookup (ip_address, attempt_type, attempted_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ========================================================
--- 5.1 PERIODOS POR CARRERA Y COORDINADORES ASIGNADOS
--- ========================================================
-
-CREATE TABLE IF NOT EXISTS career_academic_period (
-    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    career_id INT NOT NULL,
-    academic_period_id INT NOT NULL,
-    status ENUM('Active', 'Finished') NOT NULL DEFAULT 'Active',
-    started_at TIMESTAMP NULL DEFAULT NULL,
-    finished_at TIMESTAMP NULL DEFAULT NULL,
-    updated_by_id INT DEFAULT NULL,
-    created_at TIMESTAMP NULL DEFAULT NULL,
-    updated_at TIMESTAMP NULL DEFAULT NULL,
-    PRIMARY KEY (id),
-    UNIQUE KEY uq_career_period (career_id, academic_period_id),
-    KEY idx_career_period_status (career_id, status),
-    CONSTRAINT fk_cap_career FOREIGN KEY (career_id) REFERENCES career (id) ON DELETE CASCADE,
-    CONSTRAINT fk_cap_period FOREIGN KEY (academic_period_id) REFERENCES academic_period (id) ON DELETE CASCADE,
-    CONSTRAINT fk_cap_updated_by FOREIGN KEY (updated_by_id) REFERENCES user_account (id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS career_coordinator (
-    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    career_id INT NOT NULL,
-    coordinator_id INT NOT NULL,
-    is_active TINYINT(1) NOT NULL DEFAULT 1,
-    created_at TIMESTAMP NULL DEFAULT NULL,
-    updated_at TIMESTAMP NULL DEFAULT NULL,
-    PRIMARY KEY (id),
-    UNIQUE KEY uq_career_coordinator (career_id, coordinator_id),
-    CONSTRAINT fk_cc_career FOREIGN KEY (career_id) REFERENCES career (id) ON DELETE CASCADE,
-    CONSTRAINT fk_cc_coordinator FOREIGN KEY (coordinator_id) REFERENCES user_account (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ========================================================
@@ -474,15 +509,40 @@ INSERT INTO career (id, career_code, career_name, coordinator_id) VALUES
 INSERT INTO academic_period (id, period_name, start_date, end_date, duration_weeks, status) VALUES
 (1, '2026-1', '2026-02-01', '2026-06-30', 16, 'Active');
 
--- Usuario Administrador Base --
--- Usuario: admin | Clave: admin123 --
+-- Asignatura inicial (1er Semestre) --
+INSERT INTO subject (id, career_id, subject_code, subject_name, semester, credit_units, display_order) VALUES
+(1, 1, 'MAT-101', 'Matematica I', 1, 4, 1);
+
+-- Perfiles base para cada rol --
 INSERT INTO profile (id, career_id, id_number, id_type, first_name, middle_name, last_name, second_last_name, current_semester, has_dragged_subjects, address, phone, job_title, profile_picture) VALUES
-(1, 1, '00000000', 'V', 'Administrador', 'Principal', 'Sistemas', 'UNEFA', 1, 0, 'Sede Central UNEFA', '04120000000', 'Super Administrador TI', 'default.svg');
+(1, 1, '10000001', 'V', 'Carlos', 'Eduardo', 'Mendoza', 'Rivas', 1, 0, 'Sede Central UNEFA', '04120000001', 'Super Administrador TI', NULL),
+(2, 1, '10000002', 'V', 'Roberto', 'Antonio', 'Salazar', 'Pena', 1, 0, 'Sede Central UNEFA', '04120000002', 'Director de Nucleo', NULL),
+(3, 1, '10000003', 'V', 'Maria', 'Fernanda', 'Castillo', 'Gomez', 1, 0, 'Sede Central UNEFA', '04120000003', 'Coordinadora Academica', NULL),
+(4, 1, '10000004', 'V', 'Jose', 'Gregorio', 'Herrera', 'Ruiz', 1, 0, 'Sede Central UNEFA', '04120000004', 'Docente Titular', NULL),
+(5, 1, '10000005', 'V', 'Luis', 'Alejandro', 'Torres', 'Diaz', 1, 0, 'Sede Central UNEFA', '04120000005', 'Estudiante Regular', NULL);
 
-INSERT INTO user_account (id, profile_id, username, email, password_hash, qr_token, security_pin_hash, pin_expires_at, pin_updated_at, status) VALUES
-(1, 1, 'admin', 'admin@unefa.edu.ve', '$2y$10$peaPjpuh3tDAveT2cTWmYuiAZETwJgHADt26P.O71DxxGoN/Be0D.', 'UNEFA-QR-V00000000', NULL, NULL, NULL, 'Approved');
+-- Cuentas de acceso por rol (Clave para todos: Unefa#2026) --
+INSERT INTO user_account (id, profile_id, username, email, password_hash, qr_token, status) VALUES
+(1, 1, 'superadmin', 'superadmin@unefa.edu.ve', '$2y$10$8K1p/a0dL1LXMIgoEDFrwOfMQ1a.W5bQ2sH6.C3p9mJ7xY4vL0uGe', 'UNEFA-QR-V10000001', 'Approved'),
+(2, 2, 'director', 'director@unefa.edu.ve', '$2y$10$8K1p/a0dL1LXMIgoEDFrwOfMQ1a.W5bQ2sH6.C3p9mJ7xY4vL0uGe', 'UNEFA-QR-V10000002', 'Approved'),
+(3, 3, 'coordinador', 'coordinador@unefa.edu.ve', '$2y$10$8K1p/a0dL1LXMIgoEDFrwOfMQ1a.W5bQ2sH6.C3p9mJ7xY4vL0uGe', 'UNEFA-QR-V10000003', 'Approved'),
+(4, 4, 'docente', 'docente@unefa.edu.ve', '$2y$10$8K1p/a0dL1LXMIgoEDFrwOfMQ1a.W5bQ2sH6.C3p9mJ7xY4vL0uGe', 'UNEFA-QR-V10000004', 'Approved'),
+(5, 5, 'estudiante', 'estudiante@unefa.edu.ve', '$2y$10$8K1p/a0dL1LXMIgoEDFrwOfMQ1a.W5bQ2sH6.C3p9mJ7xY4vL0uGe', 'UNEFA-QR-V10000005', 'Approved');
 
+-- Vincular Coordinador (ID 3) a Ingenieria de Sistemas --
+UPDATE career SET coordinator_id = 3 WHERE id = 1;
+
+-- Asignacion de roles y carnets activos --
 INSERT INTO user_role (id, user_id, role_id, is_active, credential_number, credential_issued_at, credential_expires_at) VALUES
-(1, 1, 1, 1, 'CARNET-ADMIN-0001', NOW(), DATE_ADD(NOW(), INTERVAL 1 YEAR));
+(1, 1, 1, 1, 'CARNET-ADMIN-0001', NOW(), DATE_ADD(NOW(), INTERVAL 1 YEAR)),
+(2, 2, 2, 1, 'CARNET-DIR-0002', NOW(), DATE_ADD(NOW(), INTERVAL 1 YEAR)),
+(3, 3, 3, 1, 'CARNET-COORD-0003', NOW(), DATE_ADD(NOW(), INTERVAL 1 YEAR)),
+(4, 4, 4, 1, 'CARNET-DOC-0004', NOW(), DATE_ADD(NOW(), INTERVAL 1 YEAR)),
+(5, 5, 5, 1, 'CARNET-EST-0005', NOW(), DATE_ADD(NOW(), INTERVAL 1 YEAR));
+
+-- Codigos 2FA iniciales para Super Administrator (111111) y Director (222222) --
+INSERT INTO verification_code (id, user_id, code, code_type, expires_at, is_used) VALUES
+(1, 1, '111111', '2FA_Login', DATE_ADD(NOW(), INTERVAL 180 DAY), 0),
+(2, 2, '222222', '2FA_Login', DATE_ADD(NOW(), INTERVAL 180 DAY), 0);
 
 SET FOREIGN_KEY_CHECKS = 1;

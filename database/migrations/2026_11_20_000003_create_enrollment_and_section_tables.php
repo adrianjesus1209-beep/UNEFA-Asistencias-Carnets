@@ -1,15 +1,5 @@
 <?php
 
-/**
- * Migracion 3: Gestion de clases, secciones e inscripciones.
- *
- * Crea las tablas operativas de carga academica:
- * - teacher_subject: relacion de docentes habilitados por materia.
- * - section: secciones, horarios, aulas y minutos de tolerancia por periodo.
- * - section_enrollment: inscripciones de estudiantes, notas, validacion y
- *   control de materias aprobadas, reprobadas o arrastradas (is_dragged).
- */
-
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -40,13 +30,14 @@ return new class extends Migration
         Schema::create('section', function (Blueprint $table) {
             $table->increments('id');
             $table->unsignedInteger('subject_id')->index('idx_section_subject');
-            $table->unsignedInteger('teacher_id')->index('idx_section_teacher');
+            $table->unsignedInteger('teacher_id')->nullable()->index('idx_section_teacher');
             $table->unsignedInteger('period_id');
             $table->string('section_name', 30);
             $table->enum('day_of_week', ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
-                ->default('Monday');
-            $table->time('start_time')->default('08:00:00');
-            $table->time('end_time')->default('10:00:00');
+                ->nullable();
+            $table->time('start_time')->nullable();
+            $table->time('end_time')->nullable();
+
             $table->unsignedTinyInteger('tolerance_minutes')->default(15);
             $table->string('classroom', 50)->default('Aula 01');
             $table->enum('status', ['Active', 'Inactive'])->default('Active');
@@ -58,9 +49,24 @@ return new class extends Migration
                 ->cascadeOnDelete();
             $table->foreign('teacher_id', 'fk_section_teacher')
                 ->references('id')->on('user_account')
-                ->cascadeOnDelete();
+                ->nullOnDelete();
             $table->foreign('period_id', 'fk_section_period')
                 ->references('id')->on('academic_period')
+                ->cascadeOnDelete();
+        });
+
+        Schema::create('section_schedule', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('section_id');
+            $table->enum('day_of_week', ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']);
+            $table->time('start_time');
+            $table->time('end_time');
+            $table->string('classroom', 50)->default('Aula 01');
+            $table->timestamp('created_at')->useCurrent();
+
+            $table->index(['section_id', 'day_of_week', 'start_time', 'end_time'], 'idx_sec_sched_day_time');
+            $table->foreign('section_id', 'fk_sec_sched_section')
+                ->references('id')->on('section')
                 ->cascadeOnDelete();
         });
 
@@ -96,6 +102,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('section_enrollment');
+        Schema::dropIfExists('section_schedule');
         Schema::dropIfExists('section');
         Schema::dropIfExists('teacher_subject');
     }
