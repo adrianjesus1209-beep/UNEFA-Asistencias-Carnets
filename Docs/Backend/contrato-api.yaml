@@ -1,0 +1,690 @@
+openapi: 3.1.0
+info:
+  title: API REST SIA-UNEFA (Sistema Integral de Asistencias y Carnetización Digital)
+  version: 1.0.0
+  description: |
+    Contrato de API REST v1 del Sistema Integral de Asistencias y Carnetización Digital (UNEFA),
+    alineado con estándares IETF:
+    - RFC 9110 (HTTP Semantics): métodos, cabeceras y códigos de estado.
+    - RFC 6750 (OAuth 2.0 Bearer Token Usage): autenticación mediante token Bearer (Laravel Sanctum).
+    - RFC 9457 (Problem Details for HTTP APIs): estructura recomendada para errores estandarizados.
+    - RFC 3339 (Date and Time on the Internet): marcas de tiempo ISO-8601 (`date-time` y `full-date`).
+    - RFC 8259 (JSON): formato de intercambio de datos `application/json`.
+  contact:
+    name: Departamento de Backend y Documentación — UNEFA
+servers:
+  - url: http://127.0.0.1:8000/api/v1
+    description: Servidor local de desarrollo (Laravel 12)
+tags:
+  - name: Salud
+    description: Verificación de disponibilidad y estado del token.
+  - name: Autenticación
+    description: Inicio/cierre de sesión, cambio de contraseña y perfil del usuario autenticado.
+  - name: Estudiante
+    description: Gestión de fotografía de carnet y consulta de asistencias del estudiante.
+  - name: Docente
+    description: Cursos asignados, sesiones de clase y registro de asistencia QR/Manual.
+  - name: Director
+    description: Supervisión institucional, auditoría, coordinadores y carreras.
+  - name: Planificados
+    description: Endpoints especificados en requerimientos pendientes de implementación en routes/api.php.
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+      description: Token Bearer emitido por POST /auth/login (RFC 6750, TTL 12 horas).
+
+  schemas:
+    ErrorResponse:
+      type: object
+      description: Respuesta de error estándar Laravel / compatible con transición a RFC 9457 (Problem Details).
+      required: [message]
+      properties:
+        message:
+          type: string
+          example: No autenticado.
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        type:
+          type: string
+          format: uri
+          description: URI de referencia del tipo de problema (RFC 9457).
+        title:
+          type: string
+          description: Resumen corto legible del problema (RFC 9457).
+        status:
+          type: integer
+          description: Código de estado HTTP (RFC 9457).
+
+    OperationResult:
+      type: object
+      required: [ok, message]
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+
+    LoginRequest:
+      type: object
+      required: [password]
+      properties:
+        login:
+          type: string
+          minLength: 3
+          maxLength: 120
+          pattern: '^[a-zA-Z0-9._@\-]+$'
+          description: Correo, username o cédula. También acepta alias email, username o nacionalidad + cedula.
+        nacionalidad:
+          type: string
+          enum: [V, E]
+        cedula:
+          type: string
+          pattern: '^[0-9]+$'
+        password:
+          type: string
+          format: password
+          minLength: 6
+          maxLength: 128
+        device_name:
+          type: string
+          nullable: true
+          maxLength: 80
+        remember:
+          type: boolean
+
+    LoginResponse:
+      type: object
+      required: [message, token_type, token, role, user]
+      properties:
+        message:
+          type: string
+          example: Inicio de sesión exitoso.
+        token_type:
+          type: string
+          enum: [Bearer]
+        token:
+          type: string
+          example: 1|laravel_sanctum_token_example
+        role:
+          type: string
+          example: Student
+        user:
+          type: object
+          properties:
+            id:
+              type: integer
+            username:
+              type: string
+            email:
+              type: string
+              format: email
+            status:
+              type: string
+              example: Approved
+            profile:
+              type: object
+              nullable: true
+
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, password, password_confirmation]
+      properties:
+        current_password:
+          type: string
+          format: password
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 16
+          description: Debe incluir al menos 1 mayúscula, 1 minúscula, 1 dígito y 1 símbolo de #$/&+/.
+        password_confirmation:
+          type: string
+          format: password
+
+    TeacherAttendanceRequest:
+      type: object
+      required: [section_id, attendance_status, registration_method]
+      properties:
+        section_id:
+          type: integer
+        student_id:
+          type: integer
+          nullable: true
+        qr_code:
+          type: string
+          nullable: true
+          maxLength: 150
+        attendance_status:
+          type: string
+          enum: [Present, Late, Absent, Excused]
+        registration_method:
+          type: string
+          enum: [QR, Manual]
+        observation:
+          type: string
+          nullable: true
+          maxLength: 255
+        session_id:
+          type: integer
+          nullable: true
+        session_date:
+          type: string
+          format: date
+          nullable: true
+          description: Fecha en formato RFC 3339 (YYYY-MM-DD).
+        week_number:
+          type: integer
+          minimum: 1
+          maximum: 52
+          nullable: true
+
+    StoreCoordinatorRequest:
+      type: object
+      required: [id_number, first_name, last_name, email, password]
+      properties:
+        id_type:
+          type: string
+          enum: [V, E, P]
+          default: V
+        id_number:
+          type: string
+          pattern: '^[0-9]{6,20}$'
+        first_name:
+          type: string
+          maxLength: 50
+        middle_name:
+          type: string
+          nullable: true
+          maxLength: 50
+        last_name:
+          type: string
+          maxLength: 50
+        second_last_name:
+          type: string
+          nullable: true
+          maxLength: 50
+        email:
+          type: string
+          format: email
+          maxLength: 100
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 16
+        career_id:
+          type: integer
+          minimum: 1
+          nullable: true
+
+    StoreCareerRequest:
+      type: object
+      required: [career_code, career_name]
+      properties:
+        career_code:
+          type: string
+          maxLength: 20
+        career_name:
+          type: string
+          maxLength: 120
+        coordinator_id:
+          type: integer
+          minimum: 1
+          nullable: true
+
+    AssignCoordinatorRequest:
+      type: object
+      required: [career_id]
+      properties:
+        career_id:
+          type: integer
+          minimum: 1
+        coordinator_id:
+          type: integer
+          minimum: 1
+          nullable: true
+
+paths:
+  /health:
+    get:
+      tags: [Salud]
+      summary: Health check público
+      operationId: getHealth
+      responses:
+        '200':
+          description: API accesible correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  message: { type: string }
+                  time: { type: string, format: date-time }
+                  version: { type: string }
+
+  /ping:
+    get:
+      tags: [Salud]
+      summary: Verificación de token Sanctum activo
+      operationId: getPing
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Token válido y usuario activo.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  message: { type: string }
+                  user_id: { type: integer }
+                  role: { type: string, nullable: true }
+                  time: { type: string, format: date-time }
+        '401':
+          description: No autenticado (RFC 9110 / RFC 6750).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /auth/login:
+    post:
+      tags: [Autenticación]
+      summary: Iniciar sesión y emitir token Bearer Sanctum
+      operationId: postLogin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Autenticación exitosa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+        '401':
+          description: Credenciales inválidas o cuenta inactiva.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Error de validación de entrada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '429':
+          description: Bloqueo temporal por límite de intentos (5 en 15 min).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /auth/logout:
+    post:
+      tags: [Autenticación]
+      summary: Cerrar sesión y revocar token actual
+      operationId: postLogout
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Sesión cerrada correctamente.
+        '401':
+          description: No autenticado.
+
+  /auth/change-password:
+    post:
+      tags: [Autenticación]
+      summary: Cambiar contraseña del usuario autenticado
+      operationId: postChangePassword
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
+      responses:
+        '200':
+          description: Contraseña actualizada correctamente.
+        '422':
+          description: Contraseña actual incorrecta o formato inválido.
+        '500':
+          description: Error interno al actualizar contraseña.
+
+  /me:
+    get:
+      tags: [Autenticación]
+      summary: Obtener usuario autenticado, roles activos y datos móviles de estudiante
+      operationId: getMe
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Perfil completo del usuario autenticado.
+        '401':
+          description: No autenticado.
+
+  /user:
+    get:
+      tags: [Autenticación]
+      summary: Obtener modelo UserAccount autenticado
+      operationId: getUser
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Datos base de UserAccount.
+        '401':
+          description: No autenticado.
+
+  /student/carnet-photo:
+    post:
+      tags: [Estudiante]
+      summary: Subir y rotar fotografía oficial del carnet
+      operationId: postStudentCarnetPhoto
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo:
+                  type: string
+                  format: binary
+                  description: Imagen JPG, JPEG o PNG (máx. 5 MB).
+                rotation:
+                  type: integer
+                  enum: [0, 90, 180, 270]
+                  default: 0
+      responses:
+        '200':
+          description: Fotografía guardada correctamente.
+        '403':
+          description: Usuario sin rol activo Student.
+        '422':
+          description: Archivo o ángulo inválido.
+
+  /student/attendances:
+    get:
+      tags: [Estudiante]
+      summary: Obtener resumen de asistencias del estudiante
+      operationId: getStudentAttendances
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Resumen global y por asignatura.
+        '401':
+          description: No autenticado.
+
+  /student/sections/{sectionId}/attendance:
+    get:
+      tags: [Estudiante]
+      summary: Historial de asistencia del estudiante por sección
+      operationId: getStudentSectionAttendance
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sectionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Lista cronológica de asistencias en la sección.
+        '403':
+          description: El estudiante no está inscrito en la sección.
+
+  /teacher/courses:
+    get:
+      tags: [Docente]
+      summary: Listar secciones activas del docente, estudiantes e historial
+      operationId: getTeacherCourses
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Secciones asignadas en el período activo.
+        '401':
+          description: No autenticado.
+
+  /teacher/attendance:
+    post:
+      tags: [Docente]
+      summary: Registrar asistencia QR o Manual en una sesión
+      operationId: postTeacherAttendance
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TeacherAttendanceRequest' }
+      responses:
+        '200':
+          description: Asistencia registrada o actualizada correctamente.
+        '404':
+          description: Sección no asignada al docente o estudiante QR no identificado.
+        '422':
+          description: Error de validación, sin período activo o estudiante no inscrito.
+
+  /director/dashboard:
+    get:
+      tags: [Director]
+      summary: Métricas globales, carreras y coordinadores
+      operationId: getDirectorDashboard
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: period_id
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Datos consolidados del panel directivo.
+        '403':
+          description: Sin rol Director o Super Administrator.
+
+  /director/audit-logs:
+    get:
+      tags: [Director]
+      summary: Consultar bitácora paginada de auditoría
+      operationId: getDirectorAuditLogs
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: action
+          in: query
+          schema: { type: string }
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 5, maximum: 50, default: 10 }
+      responses:
+        '200':
+          description: Registros paginados y catálogo de acciones.
+        '403':
+          description: Sin autorización.
+
+  /director/coordinators:
+    post:
+      tags: [Director]
+      summary: Registrar nuevo coordinador académico
+      operationId: postDirectorCoordinator
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StoreCoordinatorRequest' }
+      responses:
+        '201':
+          description: Coordinador creado correctamente.
+        '403':
+          description: Sin autorización.
+        '422':
+          description: Error de validación o regla de negocio.
+
+  /director/coordinators/{id}/activate:
+    post:
+      tags: [Director]
+      summary: Activar coordinador
+      operationId: postDirectorActivateCoordinator
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Coordinador activado.
+        '422':
+          description: No se pudo activar el coordinador.
+
+  /director/coordinators/{id}/deactivate:
+    post:
+      tags: [Director]
+      summary: Desactivar coordinador
+      operationId: postDirectorDeactivateCoordinator
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Coordinador desactivado.
+        '422':
+          description: No se pudo desactivar el coordinador.
+
+  /director/careers:
+    post:
+      tags: [Director]
+      summary: Registrar nueva carrera
+      operationId: postDirectorCareer
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StoreCareerRequest' }
+      responses:
+        '201':
+          description: Carrera creada correctamente.
+        '422':
+          description: Código duplicado o datos inválidos.
+
+  /director/careers/assign-coordinator:
+    post:
+      tags: [Director]
+      summary: Asignar o remover coordinador de carrera
+      operationId: postDirectorAssignCoordinator
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssignCoordinatorRequest' }
+      responses:
+        '200':
+          description: Asignación actualizada correctamente.
+        '422':
+          description: Carrera o coordinador inválido.
+
+  /auth/verify-2fa:
+    post:
+      tags: [Planificados]
+      summary: '[Planificado] Validar código OTP 2FA de 6 dígitos para Director'
+      operationId: postVerify2fa
+      responses:
+        '200':
+          description: Código OTP verificado y token definitivo emitido.
+
+  /auth/register:
+    post:
+      tags: [Planificados]
+      summary: '[Planificado] Registro convencional de usuario vía API móvil'
+      operationId: postRegister
+      responses:
+        '201':
+          description: Cuenta creada con qr_token permanente asignado.
+
+  /users/security-pin:
+    put:
+      tags: [Planificados]
+      summary: '[Planificado] Actualizar Clave Secundaria Única (security_pin_hash)'
+      operationId: putSecurityPin
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: PIN de seguridad actualizado.
+
+  /credentials/my-cards:
+    get:
+      tags: [Planificados]
+      summary: '[Planificado] Listar carnets multi-rol del usuario'
+      operationId: getMyCards
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de credenciales activas por rol.
+
+  /student/id-card:
+    get:
+      tags: [Planificados]
+      summary: '[Planificado] Obtener datos del carnet digital CR80 del estudiante'
+      operationId: getStudentIdCard
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Datos estructurados del carnet digital y qr_token.
+
+  /reports/attendance-pdf:
+    get:
+      tags: [Planificados]
+      summary: '[Planificado] Descargar acta oficial de asistencia en PDF'
+      operationId: getAttendancePdf
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Documento PDF institucional.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
